@@ -49,6 +49,16 @@ class FinCycleEndToEndTests(unittest.TestCase):
             stressed["formal_credit_readiness_pct"],
         )
 
+        # Personalized waste breakdown responds to user's actual category spend
+        transport_heavy = dict(presets["borderline_trader"]["consumption"])
+        transport_heavy["Transport"] = 12000.0
+        transport_heavy["Groceries"] = 800.0
+        transport_heavy["Entertainment"] = 0.0
+        res_t = predict_dual_score(presets["borderline_trader"]["credit"], transport_heavy)
+        self.assertEqual(res_t["category_waste_breakdown"][0]["category"], "Transport & Logistics")
+        ent = next(c for c in res_t["category_waste_breakdown"] if c["category"] == "Entertainment")
+        self.assertEqual(ent["estimated_monthly_waste"], 0.0)
+
     def test_simulator_links_waste_to_credit(self):
         presets = get_presets()
         trader = presets["borderline_trader"]

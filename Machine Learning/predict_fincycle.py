@@ -307,6 +307,49 @@ def _classify_pathway(prob: float, dti: float, sdg12_score: float) -> tuple[str,
     )
 
 
+WASTE_INPUT_COL_BY_LABEL = {
+    "Groceries & Perishables": "Groceries",
+    "Utilities & Energy": "Utilities",
+    "Transport & Logistics": "Transport",
+    "Eating Out / Discretionary Food": "Eating_Out",
+    "Entertainment": "Entertainment",
+    "Miscellaneous Leakage": "Miscellaneous",
+}
+
+
+def _personalized_waste_breakdown(
+    df_h: pd.DataFrame,
+    monthly_waste: float,
+    prior_shares: dict[str, float],
+) -> list[dict[str, Any]]:
+    """Allocate predicted monthly waste across categories weighted by user spend and dataset priors."""
+    row = df_h.iloc[0]
+    raw_weights: dict[str, float] = {}
+    for cat_label, prior in prior_shares.items():
+        input_col = WASTE_INPUT_COL_BY_LABEL.get(cat_label)
+        spend = max(0.0, float(row[input_col])) if input_col and input_col in row.index else 0.0
+        raw_weights[cat_label] = spend * (0.4 + float(prior))
+
+    total_weight = sum(raw_weights.values())
+    if total_weight <= 0.0:
+        norm_shares = {k: float(v) for k, v in prior_shares.items()}
+        norm_total = sum(norm_shares.values()) or 1.0
+        norm_shares = {k: v / norm_total for k, v in norm_shares.items()}
+    else:
+        norm_shares = {k: w / total_weight for k, w in raw_weights.items()}
+
+    breakdown = [
+        {
+            "category": cat_label,
+            "share_pct": round(share * 100.0, 1),
+            "estimated_monthly_waste": round(monthly_waste * share, 2),
+        }
+        for cat_label, share in norm_shares.items()
+    ]
+    breakdown.sort(key=lambda x: x["estimated_monthly_waste"], reverse=True)
+    return breakdown
+
+
 def predict_dual_score(
     credit_input: dict[str, Any],
     consumption_input: dict[str, Any],
@@ -328,15 +371,9 @@ def predict_dual_score(
     liquidity_months = float(df_c.iloc[0]["Liquidity_Months"])
     risk_tier, pathway = _classify_pathway(approval_prob, dti, sdg12_score)
 
-    category_breakdown = [
-        {
-            "category": cat_label,
-            "share_pct": round(share * 100.0, 1),
-            "estimated_monthly_waste": round(monthly_waste * share, 2),
-        }
-        for cat_label, share in sdg12_bundle["waste_category_shares"].items()
-    ]
-    category_breakdown.sort(key=lambda x: x["estimated_monthly_waste"], reverse=True)
+    category_breakdown = _personalized_waste_breakdown(
+        df_h, monthly_waste, sdg12_bundle["waste_category_shares"]
+    )
 
     shap_drivers = _compute_credit_shap(df_c, credit_bundle, top_k=8)
 
