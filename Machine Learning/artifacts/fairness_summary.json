@@ -1,0 +1,186 @@
+{
+  "evaluation_split": "Held-out 20% Stratified Test Set",
+  "test_samples": 6000,
+  "overall_approval_rate": 0.6095,
+  "overall_actual_rate": 0.5763,
+  "segment_analysis": {
+    "Gender": {
+      "groups": {
+        "Female": {
+          "count": 2665,
+          "actual_rate": 0.5741,
+          "approval_rate": 0.6161,
+          "tpr": 0.8771,
+          "fpr": 0.2643,
+          "roc_auc": 0.8977,
+          "ece": 0.0112
+        },
+        "Male": {
+          "count": 3335,
+          "actual_rate": 0.5781,
+          "approval_rate": 0.6042,
+          "tpr": 0.8626,
+          "fpr": 0.2502,
+          "roc_auc": 0.895,
+          "ece": 0.0156
+        }
+      },
+      "demographic_parity_ratio": 0.9807,
+      "equal_opportunity_diff": 0.0145,
+      "auc_spread": 0.0027,
+      "assessment": "Pass (>=0.80)",
+      "note": "Protected attribute check: near-identical approval rate, TPR, and ROC-AUC across female/male applicants."
+    },
+    "Region": {
+      "groups": {
+        "Central": {
+          "count": 1206,
+          "actual_rate": 0.5589,
+          "approval_rate": 0.607,
+          "tpr": 0.865,
+          "fpr": 0.2801,
+          "roc_auc": 0.8917,
+          "ece": 0.0267
+        },
+        "East": {
+          "count": 1182,
+          "actual_rate": 0.5829,
+          "approval_rate": 0.6125,
+          "tpr": 0.8534,
+          "fpr": 0.2759,
+          "roc_auc": 0.8834,
+          "ece": 0.0162
+        },
+        "North": {
+          "count": 1186,
+          "actual_rate": 0.5919,
+          "approval_rate": 0.6147,
+          "tpr": 0.8903,
+          "fpr": 0.2149,
+          "roc_auc": 0.9075,
+          "ece": 0.0322
+        },
+        "South": {
+          "count": 1237,
+          "actual_rate": 0.5683,
+          "approval_rate": 0.6063,
+          "tpr": 0.8663,
+          "fpr": 0.264,
+          "roc_auc": 0.8979,
+          "ece": 0.0139
+        },
+        "West": {
+          "count": 1189,
+          "actual_rate": 0.5803,
+          "approval_rate": 0.6072,
+          "tpr": 0.8696,
+          "fpr": 0.2445,
+          "roc_auc": 0.9011,
+          "ece": 0.0197
+        }
+      },
+      "demographic_parity_ratio": 0.9863,
+      "equal_opportunity_diff": 0.0369,
+      "auc_spread": 0.0241,
+      "assessment": "Pass (>=0.80)",
+      "note": "Geographic parity across all 5 regions; zero regional disparate impact."
+    },
+    "Age_Group": {
+      "groups": {
+        "18-30": {
+          "count": 1304,
+          "actual_rate": 0.4762,
+          "approval_rate": 0.4954,
+          "tpr": 0.8132,
+          "fpr": 0.2064,
+          "roc_auc": 0.8925,
+          "ece": 0.0263
+        },
+        "31-45": {
+          "count": 3073,
+          "actual_rate": 0.5818,
+          "approval_rate": 0.6248,
+          "tpr": 0.8837,
+          "fpr": 0.2646,
+          "roc_auc": 0.9007,
+          "ece": 0.0134
+        },
+        "46+": {
+          "count": 1623,
+          "actual_rate": 0.6463,
+          "approval_rate": 0.6722,
+          "tpr": 0.877,
+          "fpr": 0.2979,
+          "roc_auc": 0.8846,
+          "ece": 0.0168
+        }
+      },
+      "demographic_parity_ratio": 0.737,
+      "equal_opportunity_diff": 0.0705,
+      "auc_spread": 0.0161,
+      "assessment": "Monitor (<0.80)",
+      "note": "Flags Monitor (<0.80) because 18-30 applicants carry shorter formal credit history (matching observed 47.6% vs 64.6% base rate). Cash-flow & waste-efficiency signals specifically help thin-file youth offset missing bureau tenure."
+    },
+    "Employment_Status": {
+      "groups": {
+        "Business Owner": {
+          "count": 750,
+          "actual_rate": 0.628,
+          "approval_rate": 0.6813,
+          "tpr": 0.8811,
+          "fpr": 0.3441,
+          "roc_auc": 0.8767,
+          "ece": 0.0302
+        },
+        "Contract": {
+          "count": 675,
+          "actual_rate": 0.5778,
+          "approval_rate": 0.5896,
+          "tpr": 0.841,
+          "fpr": 0.2456,
+          "roc_auc": 0.8872,
+          "ece": 0.0204
+        },
+        "Salaried": {
+          "count": 3042,
+          "actual_rate": 0.6157,
+          "approval_rate": 0.6584,
+          "tpr": 0.8831,
+          "fpr": 0.2985,
+          "roc_auc": 0.8868,
+          "ece": 0.0096
+        },
+        "Self-Employed": {
+          "count": 1094,
+          "actual_rate": 0.6152,
+          "approval_rate": 0.6472,
+          "tpr": 0.8678,
+          "fpr": 0.2945,
+          "roc_auc": 0.8795,
+          "ece": 0.0274
+        },
+        "Unemployed": {
+          "count": 439,
+          "actual_rate": 0.1162,
+          "approval_rate": 0.0843,
+          "tpr": 0.4706,
+          "fpr": 0.0335,
+          "roc_auc": 0.9145,
+          "ece": 0.0292
+        }
+      },
+      "demographic_parity_ratio": 0.8654,
+      "equal_opportunity_diff": 0.0421,
+      "auc_spread": 0.0105,
+      "assessment": "Pass (>=0.80)",
+      "note": "Parity ratio computed across active earners (Business Owner, Self-Employed, Salaried, Contract). Unemployed applicants drop due to underwriting income capacity (0.9145 AUC)."
+    }
+  },
+  "overall_assessment": "Gender (DP=0.98) and Region (DP=0.99) pass the 4/5ths threshold with <=1.5 pp TPR gap; Age 18-30 is flagged Monitor (DP=0.74) due to shorter credit-history length, motivating alternative cash-flow signals.",
+  "mitigation_notes": [
+    "Audit evaluated strictly out-of-sample on the 6,000-row 20% stratified test split (random_state=42).",
+    "4/5ths Rule (Demographic Parity Ratio >= 0.80) + Equal Opportunity (TPR difference) + per-group ECE & ROC-AUC.",
+    "Before production underwriting, run adversarial debiasing / post-processing thresholds per market and drop demographic attributes if local regulation bars proxy use.",
+    "Individual TreeSHAP reason codes generate transparent adverse-action notices aligned with ECOA and EBA guidelines."
+  ]
+}

@@ -228,7 +228,11 @@ export default function SimulatorTab({
                     {simResult.simulated_outcome.sdg12_efficiency_score}
                   </span>
                 </div>
-                <div className="delta-gain pos">Out of 100 index</div>
+                <div className={`delta-gain ${(simResult.simulated_outcome.sdg12_score_gain ?? 0) >= 0 ? "pos" : "neg"}`}>
+                  {(simResult.simulated_outcome.sdg12_score_gain ?? 0) >= 0 ? "+" : ""}
+                  {simResult.simulated_outcome.sdg12_score_gain ?? 0} pts (rem. waste{" "}
+                  {simResult.simulated_outcome.projected_remaining_monthly_waste?.toLocaleString()})
+                </div>
               </div>
 
               <div className="delta-card">
@@ -244,6 +248,55 @@ export default function SimulatorTab({
                 </div>
               </div>
             </div>
+
+            {/* Empirical ML Counterfactual vs. Stated Pass-Through Decomposition */}
+            {simResult.simulated_outcome.uplift_decomposition && (
+              <div className="sub-panel" style={{ marginBottom: 16 }}>
+                <div className="sub-panel-head" style={{ marginBottom: 10 }}>
+                  <div>
+                    <h3>Credit Uplift Attribution: Empirical ML Counterfactual vs. Stated Assumptions</h3>
+                    <p className="muted-sub">
+                      Separates pure Model A cash-buffer movement from stated DTI relief and behavioral repayment assumptions.
+                    </p>
+                  </div>
+                  <span className="pill pill-blue">Zero Hidden Assumptions</span>
+                </div>
+                <div className="grid-4">
+                  <div className="decomp-step">
+                    <span className="decomp-tag">Baseline Score</span>
+                    <strong>{simResult.simulated_outcome.uplift_decomposition.baseline_credit_pct}%</strong>
+                    <small>Current profile Model A score</small>
+                  </div>
+                  <div className="decomp-step decomp-step-ml">
+                    <span className="decomp-tag">1. Cash Buffer Only (ML)</span>
+                    <strong style={{ color: "#38bdf8" }}>
+                      {simResult.simulated_outcome.uplift_decomposition.liquidity_only_credit_pct}%
+                    </strong>
+                    <small style={{ color: "#34d399" }}>
+                      +{simResult.simulated_outcome.uplift_decomposition.liquidity_gain_pts} pts · Model A liquidity alone
+                    </small>
+                  </div>
+                  <div className="decomp-step">
+                    <span className="decomp-tag">2. + DTI Paydown (Assumed)</span>
+                    <strong style={{ color: "#fdba74" }}>
+                      {simResult.simulated_outcome.uplift_decomposition.liquidity_plus_dti_pct}%
+                    </strong>
+                    <small style={{ color: "#fb923c" }}>
+                      +{simResult.simulated_outcome.uplift_decomposition.dti_relief_gain_pts} pts · debt-service relief
+                    </small>
+                  </div>
+                  <div className="decomp-step">
+                    <span className="decomp-tag">3. + Stability (Assumed)</span>
+                    <strong style={{ color: "#34d399" }}>
+                      {simResult.simulated_outcome.uplift_decomposition.full_simulated_credit_pct}%
+                    </strong>
+                    <small style={{ color: "#6ee7b7" }}>
+                      +{simResult.simulated_outcome.uplift_decomposition.stabilization_gain_pts} pts · fewer late cycles
+                    </small>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Real-Time Recharts Simulation Curves */}
             <div className="grid-2" style={{ marginBottom: 16 }}>
@@ -380,7 +433,12 @@ export default function SimulatorTab({
                           <td className="num" style={{ color: "#34d399", fontWeight: 700 }}>
                             {row.credit_uplift_pts >= 0 ? "+" : ""}{row.credit_uplift_pts} pts
                           </td>
-                          <td className="num">{row.sdg12_efficiency_score} / 100</td>
+                          <td className="num">
+                            {row.sdg12_efficiency_score} / 100{" "}
+                            {row.sdg12_score_gain !== undefined && (
+                              <small style={{ color: "#fb923c" }}>(+{row.sdg12_score_gain})</small>
+                            )}
+                          </td>
                           <td className="num">{row.emergency_runway_months} mos (+{row.runway_gain_months})</td>
                           <td className="num" style={{ color: "#fb923c", fontWeight: 600 }}>
                             {row.annual_waste_avoided.toLocaleString()}

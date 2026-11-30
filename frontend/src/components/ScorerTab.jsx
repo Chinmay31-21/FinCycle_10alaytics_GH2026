@@ -16,9 +16,11 @@ import {
   BookmarkPlus,
   CheckCircle2,
   Cpu,
+  Eye,
   Leaf,
   Play,
   ShieldAlert,
+  ShieldCheck,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -57,6 +59,8 @@ function getBoundHint(boundsObj, field) {
 
 export default function ScorerTab({
   presets,
+  merchantSectors,
+  merchantSector,
   activePreset,
   creditOptions,
   sdg12Options,
@@ -71,6 +75,7 @@ export default function ScorerTab({
   sessionCalculations,
   savedNotice,
   onSelectPreset,
+  onSelectSector,
   onCreditChange,
   onConsumptionChange,
   onProfileLabelChange,
@@ -147,10 +152,38 @@ export default function ScorerTab({
                   <strong>{p.label}</strong>
                   {isActive && <span className="pill pill-primary">Active</span>}
                 </div>
-                <span className="preset-summary">{p.summary}</span>
+                <span className="preset-summary">{p.description || p.summary}</span>
               </button>
             );
           })}
+        </div>
+
+        {/* Sector Lens Selector (addresses perishable vs non-perishable & service merchants) */}
+        <div className="sector-bar">
+          <span className="sector-bar-label">
+            Merchant Sector Lens:
+          </span>
+          <div className="preset-pills">
+            {(merchantSectors && merchantSectors.length > 0
+              ? merchantSectors
+              : [
+                  { key: "auto", label: "Balanced / General Merchant" },
+                  { key: "perishable_food", label: "Perishable Food & Fresh Grocer" },
+                  { key: "non_perishable_retail", label: "General Retail & Non-Perishable" },
+                  { key: "transport_service", label: "Transport, Artisan & Service" },
+                ]
+            ).map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                className={`pill-btn ${merchantSector === s.key ? "active" : ""}`}
+                onClick={() => onSelectSector && onSelectSector(s.key)}
+                title={s.inference_basis || s.label}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -711,31 +744,101 @@ export default function ScorerTab({
               </div>
 
               <div className="card">
-                <h3>SDG 12 Recoverable Waste Breakdown</h3>
-                <p className="muted-sub" style={{ marginBottom: 12 }}>
-                  Prioritized monthly waste reduction targets across consumption categories.
-                </p>
+                <div className="card-header-row" style={{ marginBottom: 10 }}>
+                  <div>
+                    <h3>SDG 12 Recoverable Waste Breakdown ({scoreResult.merchant_sector_label || "Balanced Merchant"})</h3>
+                    <p className="muted-sub">
+                      {scoreResult.waste_observability?.inference_basis ||
+                        "Prioritized monthly waste reduction targets across consumption categories."}
+                    </p>
+                  </div>
+                  {scoreResult.waste_observability && (
+                    <span
+                      className={`pill ${
+                        scoreResult.waste_observability.anti_gaming_tone === "green"
+                          ? "pill-ok"
+                          : scoreResult.waste_observability.anti_gaming_tone === "red"
+                          ? "pill-health-err"
+                          : "pill-primary"
+                      }`}
+                    >
+                      <ShieldCheck size={13} /> {scoreResult.waste_observability.anti_gaming_status}
+                    </span>
+                  )}
+                </div>
+
                 {scoreResult.category_waste_breakdown.map((c) => {
                   const pct = Math.min(100, (c.estimated_monthly_waste / maxWaste) * 100);
+                  const displayName = c.display_category || c.category;
                   return (
-                    <div className="bar-row" key={c.category}>
-                      <span className="bar-label">{c.category}</span>
-                      <div className="bar-track">
-                        <div
-                          className="bar-fill"
-                          style={{
-                            width: `${pct}%`,
-                            background: "linear-gradient(90deg, #f97316, #10b981)",
-                            boxShadow: "0 0 10px rgba(249, 115, 22, 0.35)",
-                          }}
-                        />
+                    <div key={c.category} style={{ marginBottom: 11 }}>
+                      <div className="bar-row" style={{ marginBottom: 3 }}>
+                        <span className="bar-label" title={displayName}>{displayName}</span>
+                        <div className="bar-track">
+                          <div
+                            className="bar-fill"
+                            style={{
+                              width: `${pct}%`,
+                              background: "linear-gradient(90deg, #f97316, #10b981)",
+                              boxShadow: "0 0 10px rgba(249, 115, 22, 0.35)",
+                            }}
+                          />
+                        </div>
+                        <span className="bar-num">
+                          {c.estimated_monthly_waste.toLocaleString()} ({c.share_pct}%)
+                        </span>
                       </div>
-                      <span className="bar-num">
-                        {c.estimated_monthly_waste.toLocaleString()} ({c.share_pct}%)
-                      </span>
+                      {c.operational_meaning && (
+                        <div className="muted-sub" style={{ fontSize: "0.73rem", paddingLeft: 2 }}>
+                          {c.operational_meaning}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
+
+                {scoreResult.waste_observability && (
+                  <div className="note-box" style={{ marginTop: 14 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
+                      <Eye size={15} />
+                      <strong>How FinCycle Observes Waste from Payment Rails (No Self-Reported Spoilage)</strong>
+                    </div>
+                    <p style={{ margin: "0 0 8px", fontSize: "0.79rem", lineHeight: 1.5, color: "#cbd5e1" }}>
+                      Lenders see payment and settlement logs, not physical shelf spoilage. FinCycle infers{" "}
+                      <strong style={{ color: "#fdba74" }}>cash-flow consumption leakage</strong> relative to{" "}
+                      20,000 peer profiles — measuring inventory overstock lockup, split-order restock freight,
+                      and overhead inefficiency for <strong>both perishable and non-perishable merchants</strong>.
+                    </p>
+                    <div className="table-wrap" style={{ marginBottom: 8 }}>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Category Lens</th>
+                            <th>Observable Payment-Rail Proxy</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(scoreResult.waste_observability.payment_rail_proxies || []).map((px) => (
+                            <tr key={px.category}>
+                              <td><strong>{px.category}</strong></td>
+                              <td>{px.payment_rail_signal}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div style={{ fontSize: "0.77rem", color: "#94a3b8", lineHeight: 1.45 }}>
+                      <strong style={{ color: "#fff" }}>Anti-Gaming Peer Audit:</strong>{" "}
+                      {scoreResult.waste_observability.anti_gaming_detail} (Reported variable spend:{" "}
+                      <code>{scoreResult.waste_observability.reported_discretionary_pct}%</code> vs. empirical IQR{" "}
+                      <code>
+                        {scoreResult.waste_observability.cohort_expected_band_pct[0]}%–
+                        {scoreResult.waste_observability.cohort_expected_band_pct[1]}%
+                      </code>
+                      ).
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           ) : (

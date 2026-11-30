@@ -293,6 +293,74 @@ export default function MacroTab({
           <strong>Scientific Boundary:</strong> Global Findex 2025 &amp; IMF survey benchmarks stay strictly separate from transaction-level XGBoost model training.
         </div>
       </div>
+
+      {/* Open Banking & Mobile-Money API Readiness by Market */}
+      <div className="card">
+        <div className="card-header-row">
+          <div>
+            <h2>Open Banking &amp; Payment API Readiness by Market</h2>
+            <p className="muted-sub">
+              Consent-based access to mobile-money and payment trails varies by country — India and Kenya offer live production rails today, while Nigeria and Ghana bridge via aggregators and pilots.
+            </p>
+          </div>
+          <span className="pill pill-blue">Production Integration Map</span>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Market</th>
+                <th>Primary API / Rail</th>
+                <th>Observable Cash-Flow Signals</th>
+                <th>API Readiness</th>
+                <th>FinCycle Rollout Fit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>India</strong></td>
+                <td>UPI + RBI Account Aggregator</td>
+                <td>Bank inflow cadence, supplier settlements, savings, EMIs</td>
+                <td><span className="pill pill-ok">Live (Production)</span></td>
+                <td>Immediate consent-flow ingestion into Model A &amp; B</td>
+              </tr>
+              <tr>
+                <td><strong>Kenya</strong></td>
+                <td>Safaricom M-Pesa Daraja G2 API</td>
+                <td>Till settlements, Paybill obligations, float balance</td>
+                <td><span className="pill pill-ok">Live (Production)</span></td>
+                <td>Direct working-capital &amp; restock-frequency extraction</td>
+              </tr>
+              <tr>
+                <td><strong>Nigeria</strong></td>
+                <td>CBN Open Banking + Mono / Stitch</td>
+                <td>Statement categorization, NIP transfers, POS settlements</td>
+                <td><span className="pill pill-primary">Sandbox / Rollout</span></td>
+                <td>Aggregator-mediated integration with Tier-2 MFB partners</td>
+              </tr>
+              <tr>
+                <td><strong>Ghana</strong></td>
+                <td>GhIPSS + MTN MoMo Partner API</td>
+                <td>Mobile-money merchant wallet inflows &amp; utility bills</td>
+                <td><span className="pill pill-primary">Bilateral Pilot</span></td>
+                <td>Controlled MFI + telco merchant pilot cohorts</td>
+              </tr>
+              <tr>
+                <td><strong>Tanzania</strong></td>
+                <td>Airtel Money / TigoPesa Business API</td>
+                <td>Agent float turns, wholesale supplier debits</td>
+                <td><span className="pill pill-primary">Partner Pilot</span></td>
+                <td>Requires telco data-sharing MOU per deployment</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div className="note-box" style={{ marginTop: 12 }}>
+          <strong>Privacy-by-Design Consent Scope:</strong> FinCycle requests read-only tokenized access and stores only derived cash-flow &amp; efficiency ratios — never retaining raw customer PII or full line-item ledgers.
+        </div>
+      </div>
     </section>
   );
 }

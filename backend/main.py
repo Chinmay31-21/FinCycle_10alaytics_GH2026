@@ -35,6 +35,7 @@ from db import (
 )
 from predict_fincycle import (
     ARTIFACT_DIR,
+    get_merchant_sectors,
     get_presets,
     load_bundles,
     predict_dual_score,
@@ -42,6 +43,7 @@ from predict_fincycle import (
 )
 
 METRICS_JSON = os.path.join(ARTIFACT_DIR, "metrics_summary.json")
+FAIRNESS_JSON = os.path.join(ARTIFACT_DIR, "fairness_summary.json")
 GRAPH_DIR = os.path.join(ARTIFACT_DIR, "graphs")
 FRONTEND_DIST = os.path.join(ROOT_DIR, "frontend", "dist")
 
@@ -112,6 +114,7 @@ class ScoreRequest(BaseModel):
     consumption: dict[str, Any] = Field(default_factory=dict)
     profile_label: str = Field(default="Custom Merchant Profile")
     save_history: bool = Field(default=False)
+    merchant_sector: str = Field(default="auto")
 
 
 class SimulateRequest(BaseModel):
@@ -120,6 +123,7 @@ class SimulateRequest(BaseModel):
     waste_cut_pct: float = Field(default=50.0, ge=0.0, le=100.0)
     cashflow_stabilization_pct: float = Field(default=50.0, ge=0.0, le=100.0)
     horizon_months: int = Field(default=6, ge=1, le=24)
+    merchant_sector: str = Field(default="auto")
 
 
 @app.get("/api/health")
@@ -212,11 +216,22 @@ def get_metrics() -> dict[str, Any]:
     return data
 
 
+@app.get("/api/fairness")
+def get_fairness() -> dict[str, Any]:
+    if not os.path.exists(FAIRNESS_JSON):
+        from fairness_analysis import compute_fairness_metrics
+
+        return compute_fairness_metrics(save=True)
+    with open(FAIRNESS_JSON, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 @app.get("/api/presets")
 def presets_and_options() -> dict[str, Any]:
     credit_b, sdg12_b = load_bundles()
     return {
         "presets": get_presets(),
+        "merchant_sectors": get_merchant_sectors(),
         "credit_options": credit_b["category_options"],
         "sdg12_options": sdg12_b["category_options"],
         "credit_defaults": credit_b["defaults"],
@@ -241,7 +256,7 @@ def score_profile(
     authorization: Optional[str] = Header(default=None),
 ) -> dict[str, Any]:
     try:
-        result = predict_dual_score(req.credit, req.consumption)
+        result = predict_dual_score(req.credit, req.consumption, merchant_sector=req.merchant_sector)
         if req.save_history:
             init_db()
             token = _extract_bearer(authorization)
@@ -263,6 +278,7 @@ def simulate_profile(req: SimulateRequest) -> dict[str, Any]:
             waste_cut_pct=req.waste_cut_pct,
             cashflow_stabilization_pct=req.cashflow_stabilization_pct,
             horizon_months=req.horizon_months,
+            merchant_sector=req.merchant_sector,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Simulation failed: {exc}") from exc

@@ -427,7 +427,12 @@ def main() -> dict:
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
-    print(f"\n[DONE] Models, charts, and metrics saved to {ARTIFACT_DIR}")
+    from fairness_analysis import compute_fairness_metrics
+
+    fairness_summary = compute_fairness_metrics(save=True)
+    print(f"-> Held-out Fairness Audit: {fairness_summary['overall_assessment']}")
+
+    print(f"\n[DONE] Models, charts, fairness audit, and metrics saved to {ARTIFACT_DIR}")
     return summary
 
 

@@ -60,6 +60,29 @@ class FinCycleEndToEndTests(unittest.TestCase):
         ent = next(c for c in res_t["category_waste_breakdown"] if c["category"] == "Entertainment")
         self.assertEqual(ent["estimated_monthly_waste"], 0.0)
 
+        # Non-perishable sector lens reframes waste into dead-stock & freight lockup
+        res_np = predict_dual_score(
+            presets["borderline_trader"]["credit"],
+            presets["borderline_trader"]["consumption"],
+            merchant_sector="non_perishable_retail",
+        )
+        self.assertEqual(
+            res_np["category_waste_breakdown"][0]["display_category"],
+            "Inventory / Dead-Stock Lockup",
+        )
+        self.assertGreaterEqual(len(res_np["waste_observability"]["payment_rail_proxies"]), 3)
+
+        # Anti-gaming guardrail triggers when user reports near-zero outflows
+        under_reported = dict(presets["resilient_merchant"]["consumption"])
+        for k in ("Groceries", "Transport", "Eating_Out", "Entertainment", "Utilities", "Miscellaneous"):
+            under_reported[k] = 5.0
+        res_gaming = predict_dual_score(presets["resilient_merchant"]["credit"], under_reported)
+        self.assertEqual(
+            res_gaming["waste_observability"]["anti_gaming_status"],
+            "Audit Flag: Under-Reported Outflows",
+        )
+        self.assertTrue(any(step["tag"] == "Anti-Gaming Verification" for step in res_gaming["action_plan"]))
+
     def test_simulator_links_waste_to_credit(self):
         presets = get_presets()
         trader = presets["borderline_trader"]
@@ -83,6 +106,17 @@ class FinCycleEndToEndTests(unittest.TestCase):
             sim_75["simulated_outcome"]["credit_readiness_pct"],
             sim_0["simulated_outcome"]["credit_readiness_pct"],
         )
+        self.assertGreater(
+            sim_75["simulated_outcome"]["sdg12_efficiency_score"],
+            sim_0["simulated_outcome"]["sdg12_efficiency_score"],
+        )
+        self.assertGreater(sim_75["simulated_outcome"]["sdg12_score_gain"], 15.0)
+        decomp = sim_75["simulated_outcome"]["uplift_decomposition"]
+        self.assertAlmostEqual(
+            decomp["liquidity_gain_pts"] + decomp["dti_relief_gain_pts"] + decomp["stabilization_gain_pts"],
+            sim_75["simulated_outcome"]["credit_uplift_pts"],
+            delta=0.03,
+        )
         self.assertEqual(set(sim_75["kpi_ranges"].keys()), {"low", "base", "high"})
 
     def test_fastapi_endpoints(self):
@@ -97,6 +131,14 @@ class FinCycleEndToEndTests(unittest.TestCase):
         self.assertGreater(m["credit_model"]["roc_auc"], 0.85)
         self.assertLess(m["credit_model"]["ece"], 0.02)
         self.assertGreater(m["sdg12_model"]["r2_score"], 0.80)
+
+        r_fair = self.client.get("/api/fairness")
+        self.assertEqual(r_fair.status_code, 200)
+        fair = r_fair.json()
+        self.assertEqual(fair["test_samples"], 6000)
+        self.assertIn("Gender", fair["segment_analysis"])
+        self.assertIn("Age_Group", fair["segment_analysis"])
+        self.assertGreaterEqual(fair["segment_analysis"]["Gender"]["demographic_parity_ratio"], 0.80)
 
         r_macro = self.client.get("/api/macro", params={"region": "Sub-Saharan Africa"})
         self.assertEqual(r_macro.status_code, 200)

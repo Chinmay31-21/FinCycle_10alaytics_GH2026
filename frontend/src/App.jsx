@@ -51,6 +51,8 @@ export default function App() {
 
   // Tab 2 & 3: Presets, Scorer, Session Real-Time Telemetry & Simulator
   const [presets, setPresets] = useState({});
+  const [merchantSectors, setMerchantSectors] = useState([]);
+  const [merchantSector, setMerchantSector] = useState("auto");
   const [activePreset, setActivePreset] = useState("borderline_trader");
   const [creditOptions, setCreditOptions] = useState({});
   const [sdg12Options, setSdg12Options] = useState({});
@@ -89,10 +91,13 @@ export default function App() {
 
   const profileLabelRef = useRef(profileLabel);
   profileLabelRef.current = profileLabel;
+  const merchantSectorRef = useRef(merchantSector);
+  merchantSectorRef.current = merchantSector;
 
   const runScoreAndSim = useCallback(
-    async (cForm, hForm, cut, stab, months, shouldSave = false, label = undefined) => {
+    async (cForm, hForm, cut, stab, months, shouldSave = false, label = undefined, sector = undefined) => {
       const resolvedLabel = label ?? profileLabelRef.current ?? "Custom Merchant Profile";
+      const resolvedSector = sector ?? merchantSectorRef.current ?? "auto";
       setScoring(true);
       setError("");
       setSavedNotice("");
@@ -106,6 +111,7 @@ export default function App() {
               consumption: hForm,
               profile_label: resolvedLabel,
               save_history: shouldSave,
+              merchant_sector: resolvedSector,
             }),
           }),
           fetchJson("/api/simulate", {
@@ -117,6 +123,7 @@ export default function App() {
               waste_cut_pct: cut,
               cashflow_stabilization_pct: stab,
               horizon_months: months,
+              merchant_sector: resolvedSector,
             }),
           }),
         ]);
@@ -163,6 +170,7 @@ export default function App() {
       ]);
       setHealth(healthResp);
       setPresets(presetsResp.presets);
+      setMerchantSectors(presetsResp.merchant_sectors || []);
       setCreditOptions(presetsResp.credit_options || {});
       setSdg12Options(presetsResp.sdg12_options || {});
       setCreditBounds(presetsResp.credit_bounds || {});
@@ -319,6 +327,20 @@ export default function App() {
     }));
   }
 
+  function handleSelectSector(nextSector) {
+    setMerchantSector(nextSector);
+    runScoreAndSim(
+      creditForm,
+      consumptionForm,
+      wasteCutPct,
+      stabilizationPct,
+      horizonMonths,
+      false,
+      profileLabel,
+      nextSector
+    );
+  }
+
   async function handleSliderChange(nextCut, nextStab, nextMonths) {
     setWasteCutPct(nextCut);
     setStabilizationPct(nextStab);
@@ -333,6 +355,7 @@ export default function App() {
           waste_cut_pct: nextCut,
           cashflow_stabilization_pct: nextStab,
           horizon_months: nextMonths,
+          merchant_sector: merchantSectorRef.current,
         }),
       });
       setSimResult(simulated);
@@ -587,6 +610,8 @@ export default function App() {
       {activeTab === "scorer" && (
         <ScorerTab
           presets={presets}
+          merchantSectors={merchantSectors}
+          merchantSector={merchantSector}
           activePreset={activePreset}
           creditOptions={creditOptions}
           sdg12Options={sdg12Options}
@@ -601,6 +626,7 @@ export default function App() {
           sessionCalculations={sessionCalculations}
           savedNotice={savedNotice}
           onSelectPreset={handleSelectPreset}
+          onSelectSector={handleSelectSector}
           onCreditChange={updateCreditField}
           onConsumptionChange={updateConsumptionField}
           onProfileLabelChange={setProfileLabel}
@@ -613,7 +639,8 @@ export default function App() {
               stabilizationPct,
               horizonMonths,
               shouldSave,
-              profileLabel
+              profileLabel,
+              merchantSector
             )
           }
         />

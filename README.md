@@ -15,10 +15,11 @@ FinCycle bridges the formal working-capital gap for small merchants and househol
 
 | Model | Dataset (80/20 Split) | Key Verified Metrics |
 | :--- | :--- | :--- |
-| **Model A: Credit & Stress** (`XGBoost` + `Isotonic` 5-fold CV) | `30,000` rows (`24,000` train / `6,000` test) | Accuracy: **`81.58%`** \| ROC-AUC: **`0.8962`** \| PR-AUC: **`0.9158`** \| F1: **`0.8452`** \| Brier: **`0.1274`** \| ECE: **`0.0075`** |
+| **Model A: Credit & Stress** (`XGBoost` + `Isotonic` 5-fold CV) | `30,000` rows (`24,000` train / `6,000` test) | Accuracy: **`81.58%`** \| ROC-AUC: **`0.8962`** \| PR-AUC: **`0.9158`** \| F1: **`0.8447`** \| Brier: **`0.1274`** \| ECE: **`0.0075`** |
 | **Model B: SDG 12 Waste** (`XGBoost` Regressor) | `20,000` rows (`16,000` train / `4,000` test) | $R^2$: **`0.8679`** \| MAE: **`417.61`** \| RMSE: **`941.52`** |
+| **Held-Out Fairness Audit** (`fairness_analysis.py`) | `6,000` held-out test rows | **Gender DP:** `0.9807` (EO diff `1.5 pp`) \| **Region DP:** `0.9863` \| **Age 18–30:** `0.7370` (`Monitor` — thin history) |
 
-> **Honest Scope:** Macro survey figures (Global Findex 2025) remain strictly separate from transaction-level Kaggle models. Model B uses personal consumption data as an SDG 12 waste proxy, and simulator uplift KPIs use stated-assumption cash-buffer pass-through (always labeled `Simulated`).
+> **Honest PoC Scope:** This prototype is a **proof-of-concept pipeline**. Macro survey figures (Global Findex 2025, 24 economies) remain strictly decoupled from transaction-level proxy datasets (`loan_approval_dataset.csv` and `data.csv`). Production deployment replaces consumer/household proxies with consent-based merchant cash-flow APIs (UPI RBI Account Aggregator, M-Pesa Daraja G2, CBN Open Banking) and POS/inventory feeds (Zoho Inventory). Waste-to-credit uplift decomposes **Stage 1 Empirical ML Liquidity Counterfactual** from **Stage 2/3 Stated Policy Assumptions** (always labeled `Simulated`).
 
 ---
 
@@ -171,7 +172,7 @@ Request body:
   }
 }
 ```
-Response includes: `formal_credit_readiness_pct`, `risk_tier`, `recommended_pathway`, `sdg12_efficiency_score`, `predicted_monthly_waste_savings`, `predicted_annual_waste_savings`, `waste_pct_of_income`, `emergency_runway_months`, `expense_to_income_pct`, `category_waste_breakdown`, `shap_drivers`, `model_families`, and `saved_assessment_id` (when `save_history: true`).
+Response includes: `formal_credit_readiness_pct`, `risk_tier`, `recommended_pathway`, `sdg12_efficiency_score`, `predicted_monthly_waste_savings`, `predicted_annual_waste_savings`, `waste_pct_of_income`, `emergency_runway_months`, `expense_to_income_pct`, `merchant_sector`, `waste_observability` (payment-rail proxy map + empirical peer-cohort anti-gaming audit), `category_waste_breakdown`, `shap_drivers`, `action_plan`, `model_families`, and `saved_assessment_id` (when `save_history: true`).
 
 ### `POST /api/simulate`
 Request body:
@@ -181,13 +182,14 @@ Request body:
   "consumption": { "...": "..." },
   "waste_cut_pct": 50.0,
   "cashflow_stabilization_pct": 50.0,
-  "horizon_months": 6
+  "horizon_months": 6,
+  "merchant_sector": "auto"
 }
 ```
-Response includes: `simulated: true`, `assumptions`, `baseline`, `simulated_outcome`, and `kpi_ranges: { low, base, high }`.
+Response includes: `simulated: true`, `assumptions`, `baseline`, `simulated_outcome` (with `sdg12_score_gain` and 3-stage `uplift_decomposition`), and `kpi_ranges: { low, base, high }`.
 
 ### `GET /api/assessments` & `DELETE /api/assessments/{id}`
 Lists persisted merchant assessments from SQLite (`{ count, items }`) and deletes an entry by ID (`{ deleted: true, id }`).
 
-### `GET /api/metrics` & `GET /api/graphs/{filename}`
-Returns `metrics_summary.json` plus `graph_urls` pointing to the 4 generated PNG diagnostic plots (`01_credit_confusion_matrix.png`, `01b_credit_calibration_curve.png`, `02_sdg12_actual_vs_pred.png`, `03_sdg12_waste_categories.png`).
+### `GET /api/metrics`, `GET /api/fairness` & `GET /api/graphs/{filename}`
+Returns `metrics_summary.json`, `fairness_summary.json` (6,000-row held-out demographic parity & equal-opportunity audit), and `graph_urls` pointing to the 4 generated PNG diagnostic plots (`01_credit_confusion_matrix.png`, `01b_credit_calibration_curve.png`, `02_sdg12_actual_vs_pred.png`, `03_sdg12_waste_categories.png`).
