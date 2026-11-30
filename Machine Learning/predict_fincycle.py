@@ -350,6 +350,104 @@ def _personalized_waste_breakdown(
     return breakdown
 
 
+_SHAP_ACTION_MAP = {
+    "Debt_To_Income_Ratio": "Redirect recovered monthly waste toward paying down high-interest obligations before taking new credit.",
+    "Monthly_Debt_Payment": "Lower monthly debt service commitments using freed cash flow from consumption cuts.",
+    "Total_Liabilities": "Reduce total outstanding liabilities gradually before scaling working-capital credit.",
+    "Late_Payments_Last_2_Years": "Eliminate missed/late repayments by automating weekly digital bill reminders.",
+    "Credit_Score": "Build 3–6 months of on-time digital payment history to lift formal credit standing.",
+    "Previous_Loan_Status": "Use a smaller supplier or micro-bridge facility to rebuild formal repayment history.",
+    "Liquidity_Months": "Channel monthly waste savings directly into liquid emergency reserves.",
+    "Savings_Balance": "Top up savings reserves monthly to extend emergency cash runway.",
+    "Checking_Balance": "Maintain a steadier operating checking balance across ordering cycles.",
+    "Loan_To_Annual_Income": "Right-size your initial loan request closer to 3–4× monthly income to improve approval odds.",
+    "Loan_Amount": "Start with a smaller working-capital tranche and graduate upward after on-time repayment.",
+}
+
+
+def _build_action_plan(
+    df_c: pd.DataFrame,
+    shap_drivers: list[dict[str, Any]],
+    category_breakdown: list[dict[str, Any]],
+    approval_prob: float,
+    sdg12_score: float,
+    monthly_waste: float,
+) -> list[dict[str, str]]:
+    """Translate SHAP drivers, personalized waste categories, and runway into plain-language steps."""
+    plan: list[dict[str, str]] = []
+
+    top_cat = category_breakdown[0] if category_breakdown else None
+    if top_cat and top_cat["estimated_monthly_waste"] > 0:
+        half_cut = round(top_cat["estimated_monthly_waste"] * 0.5, 0)
+        plan.append(
+            {
+                "tag": "SDG 12 Waste Target",
+                "tone": "green",
+                "title": f"Trim {top_cat['category']} ({top_cat['share_pct']}% of leakage)",
+                "detail": (
+                    f"Cutting just 50% of recoverable waste in {top_cat['category']} frees ~{half_cut:,.0f}/mo "
+                    f"({half_cut * 12:,.0f}/yr) out of {monthly_waste:,.0f}/mo total estimated leakage."
+                ),
+            }
+        )
+
+    neg_drivers = [d for d in shap_drivers if d.get("direction") == "negative"]
+    if neg_drivers:
+        top_neg = neg_drivers[0]
+        advice = _SHAP_ACTION_MAP.get(
+            top_neg["feature"],
+            "Stabilize cash-flow consistency and lower debt pressure before applying.",
+        )
+        plan.append(
+            {
+                "tag": "Primary Credit Bottleneck",
+                "tone": "red" if approval_prob < 0.40 else "orange",
+                "title": f"Address {top_neg['label']} ({top_neg['value']})",
+                "detail": advice,
+            }
+        )
+    else:
+        plan.append(
+            {
+                "tag": "Credit Strength",
+                "tone": "blue",
+                "title": "Maintain clean repayment & low leverage",
+                "detail": "Your credit drivers are net positive; keep on-time digital repayments to preserve low-APR eligibility.",
+            }
+        )
+
+    runway = float(df_c.iloc[0]["Liquidity_Months"])
+    if runway < 2.0:
+        plan.append(
+            {
+                "tag": "Resilience Buffer",
+                "tone": "orange",
+                "title": f"Build emergency runway from {runway:.1f} to 2.0+ months",
+                "detail": "Reaching a 2-month cash buffer aligns with Global Findex resilience benchmarks and strengthens formal lender confidence.",
+            }
+        )
+    elif approval_prob < 0.65 or sdg12_score < 60:
+        plan.append(
+            {
+                "tag": "Green APR Unlock",
+                "tone": "blue",
+                "title": "Target 65%+ Credit Readiness & 60+ SDG 12 Score",
+                "detail": "Use the Impact Simulator tab to test how a 50% waste cut over 6 months transitions your profile into Low Risk (Formal Green Ready).",
+            }
+        )
+    else:
+        plan.append(
+            {
+                "tag": "Formal Ready",
+                "tone": "green",
+                "title": f"Strong {runway:.1f}-month cash buffer",
+                "detail": "Profile qualifies for Formal Green Working Capital; continue tracking monthly waste recovery in SQLite.",
+            }
+        )
+
+    return plan
+
+
 def predict_dual_score(
     credit_input: dict[str, Any],
     consumption_input: dict[str, Any],
@@ -376,6 +474,9 @@ def predict_dual_score(
     )
 
     shap_drivers = _compute_credit_shap(df_c, credit_bundle, top_k=8)
+    action_plan = _build_action_plan(
+        df_c, shap_drivers, category_breakdown, approval_prob, sdg12_score, monthly_waste
+    )
 
     return {
         "formal_credit_readiness_pct": round(approval_prob * 100.0, 2),
@@ -389,6 +490,7 @@ def predict_dual_score(
         "expense_to_income_pct": round(float(df_h.iloc[0]["Expense_Ratio"]) * 100.0, 2),
         "category_waste_breakdown": category_breakdown,
         "shap_drivers": shap_drivers,
+        "action_plan": action_plan,
         "model_families": {
             "credit": credit_bundle["model_family"],
             "credit_calibration": credit_bundle.get("calibration_method", "Uncalibrated"),

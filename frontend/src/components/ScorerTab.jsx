@@ -175,6 +175,22 @@ export default function ScorerTab({
             </button>
           </div>
 
+          <div className="note-box" style={{ marginTop: 10, padding: "8px 11px", fontSize: "0.75rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span>
+                <strong>Dual-Scale Inputs:</strong> Model A uses Credit Income; Model B uses Monthly Spend Base.
+              </span>
+              <button
+                type="button"
+                className="btn-mini-primary"
+                onClick={() => onConsumptionChange("Income", creditForm.Monthly_Income ?? 6000)}
+                title="Copy Credit Monthly Income into Spending Outflow Base"
+              >
+                Sync Base Income
+              </button>
+            </div>
+          </div>
+
           {inputPanel === "credit" ? (
             <div className="form-grid" style={{ marginTop: 14 }}>
               <label className="field">
@@ -512,6 +528,42 @@ export default function ScorerTab({
                   <small>Outflow pressure</small>
                 </div>
               </div>
+
+              {scoreResult.action_plan && scoreResult.action_plan.length > 0 && (
+                <div className="card card-glow-orange">
+                  <div className="card-header-row" style={{ marginBottom: 10 }}>
+                    <div>
+                      <h3>Plain-Language Merchant Action Plan</h3>
+                      <p className="muted-sub">
+                        Concrete next steps translated directly from your SHAP drivers, waste mix, and cash buffer.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid-3">
+                    {scoreResult.action_plan.map((item, idx) => {
+                      const pillClass =
+                        item.tone === "green"
+                          ? "pill-ok"
+                          : item.tone === "blue"
+                          ? "pill-blue"
+                          : item.tone === "red"
+                          ? "pill-health-err"
+                          : "pill-primary";
+                      return (
+                        <div className="sub-panel" key={idx} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                          <span className={`pill ${pillClass}`} style={{ alignSelf: "flex-start" }}>
+                            {item.tag}
+                          </span>
+                          <strong style={{ fontSize: "0.88rem", color: "#fff" }}>{item.title}</strong>
+                          <span className="muted-sub" style={{ fontSize: "0.79rem", lineHeight: 1.45 }}>
+                            {item.detail}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* REAL-TIME USER CALCULATION CHARTS */}
               <div className="grid-2">

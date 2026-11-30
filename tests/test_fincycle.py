@@ -35,6 +35,7 @@ class FinCycleEndToEndTests(unittest.TestCase):
             self.assertGreaterEqual(res["predicted_monthly_waste_savings"], 0.0, key)
             self.assertGreaterEqual(len(res["shap_drivers"]), 5, key)
             self.assertEqual(len(res["category_waste_breakdown"]), 6, key)
+            self.assertGreaterEqual(len(res["action_plan"]), 2, key)
 
         resilient = predict_dual_score(
             presets["resilient_merchant"]["credit"],
