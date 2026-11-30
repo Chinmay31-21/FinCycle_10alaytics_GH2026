@@ -1,0 +1,93 @@
+{
+  "datasets": {
+    "credit_dataset": "Datasets/loan_approval_dataset.csv (30,000 rows, 0 nulls)",
+    "consumption_dataset": "Datasets/data.csv (20,000 rows, 0 nulls)",
+    "macro_dataset": "Datasets/findex_imf_macro.csv (World Bank Global Findex 2025 + IMF context)"
+  },
+  "transparency_notes": [
+    "Model A trained strictly on leak-free pre-approval features from loan_approval_dataset.csv and calibrated via 5-fold CV.",
+    "Model B trained on personal consumption & potential-savings categories from data.csv as an SDG 12 waste-efficiency proxy.",
+    "Waste-to-credit uplift in the Impact Simulator uses stated-assumption liquidity & debt-pressure pass-through (tagged Simulated)."
+  ],
+  "credit_model": {
+    "accuracy": 0.8158,
+    "roc_auc": 0.8962,
+    "pr_auc": 0.9158,
+    "f1_score": 0.8447,
+    "brier_score": 0.1274,
+    "ece": 0.0075,
+    "champion_model": "XGBoost",
+    "calibration_method": "Isotonic",
+    "train_rows": 24000,
+    "test_rows": 6000,
+    "split": "80/20 Stratified",
+    "positive_rate": 0.5764,
+    "benchmarks": {
+      "LightGBM": {
+        "accuracy": 0.8143,
+        "roc_auc": 0.8933,
+        "pr_auc": 0.9133,
+        "f1_score": 0.8432,
+        "brier_score": 0.1291,
+        "ece": 0.0129
+      },
+      "XGBoost": {
+        "accuracy": 0.8158,
+        "roc_auc": 0.895,
+        "pr_auc": 0.9155,
+        "f1_score": 0.8452,
+        "brier_score": 0.1282,
+        "ece": 0.0132
+      }
+    },
+    "calibration_comparison": {
+      "Uncalibrated": {
+        "accuracy": 0.8158,
+        "roc_auc": 0.895,
+        "pr_auc": 0.9155,
+        "f1_score": 0.8452,
+        "brier_score": 0.1282,
+        "ece": 0.0132
+      },
+      "Platt Sigmoid": {
+        "accuracy": 0.8155,
+        "roc_auc": 0.8958,
+        "pr_auc": 0.9155,
+        "f1_score": 0.8444,
+        "brier_score": 0.1295,
+        "ece": 0.0395
+      },
+      "Isotonic": {
+        "accuracy": 0.8158,
+        "roc_auc": 0.8962,
+        "pr_auc": 0.9158,
+        "f1_score": 0.8447,
+        "brier_score": 0.1274,
+        "ece": 0.0075
+      }
+    }
+  },
+  "sdg12_model": {
+    "r2_score": 0.8679,
+    "mae": 417.61,
+    "rmse": 941.52,
+    "champion_model": "XGBoost",
+    "train_rows": 16000,
+    "test_rows": 4000,
+    "split": "80/20",
+    "median_monthly_waste": 1760.3,
+    "mean_waste_to_income_pct": 5.95,
+    "benchmarks": {
+      "LightGBM": {
+        "r2_score": 0.8668,
+        "mae": 418.23,
+        "rmse": 945.49
+      },
+      "XGBoost": {
+        "r2_score": 0.8679,
+        "mae": 417.61,
+        "rmse": 941.52
+      }
+    }
+  }
+}
