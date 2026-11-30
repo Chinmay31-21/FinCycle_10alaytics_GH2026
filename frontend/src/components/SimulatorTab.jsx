@@ -1,14 +1,38 @@
-import React from "react";
+import React, { useMemo } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { ArrowRight, FlaskConical, Leaf, ShieldCheck, Sliders, Sparkles } from "lucide-react";
 
 function pathwayStyle(riskTier = "") {
   if (riskTier.startsWith("Low Risk")) {
-    return { background: "#ecfdf5", color: "#065f46", border: "1px solid #6ee7b7" };
+    return {
+      background: "rgba(16, 185, 129, 0.14)",
+      color: "#6ee7b7",
+      border: "1px solid rgba(16, 185, 129, 0.45)",
+    };
   }
   if (riskTier.startsWith("Moderate Risk")) {
-    return { background: "#fffbeb", color: "#92400e", border: "1px solid #fcd34d" };
+    return {
+      background: "rgba(249, 115, 22, 0.15)",
+      color: "#fdba74",
+      border: "1px solid rgba(249, 115, 22, 0.48)",
+    };
   }
-  return { background: "#fef2f2", color: "#991b1b", border: "1px solid #fca5a5" };
+  return {
+    background: "rgba(239, 68, 68, 0.16)",
+    color: "#fca5a5",
+    border: "1px solid rgba(239, 68, 68, 0.5)",
+  };
 }
 
 export default function SimulatorTab({
@@ -23,9 +47,58 @@ export default function SimulatorTab({
 }) {
   const activeLabel = presets?.[activePreset]?.label || "Custom Merchant Profile";
 
+  // Multi-month trajectory chart calculated instantaneously from baseline & simulated outputs
+  const trajectoryData = useMemo(() => {
+    if (!simResult) return [];
+    const baseCredit = Number(simResult.baseline.formal_credit_readiness_pct || 0);
+    const simCredit = Number(simResult.simulated_outcome.credit_readiness_pct || 0);
+    const baseRunway = Number(simResult.baseline.emergency_runway_months || 0);
+    const simRunway = Number(simResult.simulated_outcome.emergency_runway_months || 0);
+    const monthlyAvoided = Number(simResult.simulated_outcome.monthly_waste_avoided || 0);
+
+    const points = [];
+    for (let m = 0; m <= horizonMonths; m += 1) {
+      const t = horizonMonths > 0 ? m / horizonMonths : 1;
+      points.push({
+        month: `M${m}`,
+        creditReadiness: Number((baseCredit + (simCredit - baseCredit) * t).toFixed(2)),
+        runwayMonths: Number((baseRunway + (simRunway - baseRunway) * t).toFixed(2)),
+        cumulativeCashSaved: Math.round(monthlyAvoided * m),
+      });
+    }
+    return points;
+  }, [simResult, horizonMonths]);
+
+  // Low / Selected / High scenario comparison chart data
+  const scenarioChartData = useMemo(() => {
+    if (!simResult) return [];
+    return [
+      {
+        name: "Baseline",
+        CreditReadiness: simResult.baseline.formal_credit_readiness_pct,
+        SDG12Score: simResult.baseline.sdg12_efficiency_score,
+      },
+      {
+        name: "Low (25%/3m)",
+        CreditReadiness: simResult.kpi_ranges.low.credit_readiness_pct,
+        SDG12Score: simResult.kpi_ranges.low.sdg12_efficiency_score,
+      },
+      {
+        name: `Selected (${wasteCutPct}%/${horizonMonths}m)`,
+        CreditReadiness: simResult.simulated_outcome.credit_readiness_pct,
+        SDG12Score: simResult.simulated_outcome.sdg12_efficiency_score,
+      },
+      {
+        name: "High (75%/12m)",
+        CreditReadiness: simResult.kpi_ranges.high.credit_readiness_pct,
+        SDG12Score: simResult.kpi_ranges.high.sdg12_efficiency_score,
+      },
+    ];
+  }, [simResult, wasteCutPct, horizonMonths]);
+
   return (
     <section className="stack-lg">
-      <div className="card">
+      <div className="card card-glow-orange">
         <div className="card-header-row">
           <div>
             <div className="title-with-badge">
@@ -35,7 +108,8 @@ export default function SimulatorTab({
               </span>
             </div>
             <p className="muted-sub">
-              Explore how cutting SDG 12 consumption waste &amp; stabilizing cash flow rebuilds emergency runway and formal credit readiness for <strong>{activeLabel}</strong>.
+              Drag any slider to watch cash buffer, emergency runway, and credit readiness charts recalculate live for{" "}
+              <strong style={{ color: "#fff" }}>{activeLabel}</strong>.
             </p>
           </div>
           <div className="preset-pills">
@@ -56,7 +130,7 @@ export default function SimulatorTab({
         <div className="grid-3" style={{ marginBottom: 18 }}>
           <div className="slider-box">
             <div className="slider-head">
-              <span><Leaf size={14} /> SDG 12 Waste Reduction</span>
+              <span><Leaf size={14} color="#34d399" /> SDG 12 Waste Reduction</span>
               <span className="slider-chip">{wasteCutPct}%</span>
             </div>
             <input
@@ -72,7 +146,7 @@ export default function SimulatorTab({
 
           <div className="slider-box">
             <div className="slider-head">
-              <span><Sliders size={14} /> Cash-Flow Stabilization</span>
+              <span><Sliders size={14} color="#38bdf8" /> Cash-Flow Stabilization</span>
               <span className="slider-chip">{stabilizationPct}%</span>
             </div>
             <input
@@ -88,7 +162,7 @@ export default function SimulatorTab({
 
           <div className="slider-box">
             <div className="slider-head">
-              <span><Sparkles size={14} /> Savings Horizon</span>
+              <span><Sparkles size={14} color="#fb923c" /> Savings Horizon</span>
               <span className="slider-chip">{horizonMonths} mos</span>
             </div>
             <input
@@ -115,7 +189,9 @@ export default function SimulatorTab({
                 <div className="delta-values">
                   <span className="before">{simResult.baseline.formal_credit_readiness_pct}%</span>
                   <ArrowRight size={15} className="arrow" />
-                  <span className="after">{simResult.simulated_outcome.credit_readiness_pct}%</span>
+                  <span className="after" style={{ color: "#38bdf8" }}>
+                    {simResult.simulated_outcome.credit_readiness_pct}%
+                  </span>
                 </div>
                 <div className={`delta-gain ${simResult.simulated_outcome.credit_uplift_pts >= 0 ? "pos" : "neg"}`}>
                   {simResult.simulated_outcome.credit_uplift_pts >= 0 ? "+" : ""}
@@ -131,7 +207,9 @@ export default function SimulatorTab({
                 <div className="delta-values">
                   <span className="before">{simResult.baseline.emergency_runway_months}m</span>
                   <ArrowRight size={15} className="arrow" />
-                  <span className="after">{simResult.simulated_outcome.emergency_runway_months}m</span>
+                  <span className="after" style={{ color: "#34d399" }}>
+                    {simResult.simulated_outcome.emergency_runway_months}m
+                  </span>
                 </div>
                 <div className="delta-gain pos">
                   +{simResult.simulated_outcome.runway_gain_months} mos buffer
@@ -146,7 +224,9 @@ export default function SimulatorTab({
                 <div className="delta-values">
                   <span className="before">{simResult.baseline.sdg12_efficiency_score}</span>
                   <ArrowRight size={15} className="arrow" />
-                  <span className="after">{simResult.simulated_outcome.sdg12_efficiency_score}</span>
+                  <span className="after" style={{ color: "#fb923c" }}>
+                    {simResult.simulated_outcome.sdg12_efficiency_score}
+                  </span>
                 </div>
                 <div className="delta-gain pos">Out of 100 index</div>
               </div>
@@ -161,6 +241,92 @@ export default function SimulatorTab({
                 </div>
                 <div className="delta-gain pos">
                   {simResult.simulated_outcome.monthly_waste_avoided.toLocaleString()} / mo recovered
+                </div>
+              </div>
+            </div>
+
+            {/* Real-Time Recharts Simulation Curves */}
+            <div className="grid-2" style={{ marginBottom: 16 }}>
+              <div className="sub-panel">
+                <div className="sub-panel-head">
+                  <h3>Live Multi-Month Credit &amp; Runway Trajectory</h3>
+                  <span className="sim-micro-tag">SIMULATED</span>
+                </div>
+                <div className="chart-wrap">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trajectoryData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="simBlue" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.45} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="simGreen" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                      <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
+                      <YAxis yAxisId="left" domain={[0, 100]} stroke="#38bdf8" fontSize={11} />
+                      <YAxis yAxisId="right" orientation="right" stroke="#34d399" fontSize={11} />
+                      <Tooltip
+                        contentStyle={{
+                          background: "#090d16",
+                          border: "1px solid rgba(249,115,22,0.45)",
+                          borderRadius: 10,
+                          color: "#fff",
+                          fontSize: 12,
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Area
+                        yAxisId="left"
+                        type="monotone"
+                        dataKey="creditReadiness"
+                        name="Credit Readiness %"
+                        stroke="#38bdf8"
+                        fill="url(#simBlue)"
+                        strokeWidth={2.5}
+                      />
+                      <Area
+                        yAxisId="right"
+                        type="monotone"
+                        dataKey="runwayMonths"
+                        name="Emergency Runway (mos)"
+                        stroke="#34d399"
+                        fill="url(#simGreen)"
+                        strokeWidth={2.5}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="sub-panel">
+                <div className="sub-panel-head">
+                  <h3>Baseline vs. Scenario Uplift Comparison</h3>
+                  <span className="sim-micro-tag">SIMULATED</span>
+                </div>
+                <div className="chart-wrap">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={scenarioChartData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                      <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                      <XAxis dataKey="name" stroke="#94a3b8" fontSize={10} />
+                      <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                      <Tooltip
+                        contentStyle={{
+                          background: "#090d16",
+                          border: "1px solid rgba(59,130,246,0.45)",
+                          borderRadius: 10,
+                          color: "#fff",
+                          fontSize: 12,
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="CreditReadiness" name="Credit Readiness %" fill="#3b82f6" radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="SDG12Score" name="SDG 12 Score" fill="#f97316" radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
             </div>
@@ -207,20 +373,18 @@ export default function SimulatorTab({
                       const row = simResult.kpi_ranges[tier];
                       return (
                         <tr key={tier}>
-                          <td>
-                            <strong style={{ textTransform: "capitalize" }}>{tier} Scenario</strong>
-                          </td>
+                          <td><strong style={{ textTransform: "capitalize" }}>{tier} Scenario</strong></td>
                           <td className="num">{row.waste_cut_pct}%</td>
                           <td className="num">{row.horizon_months} mos</td>
-                          <td className="num"><strong>{row.credit_readiness_pct}%</strong></td>
-                          <td className="num" style={{ color: "#059669", fontWeight: 700 }}>
+                          <td className="num"><strong style={{ color: "#38bdf8" }}>{row.credit_readiness_pct}%</strong></td>
+                          <td className="num" style={{ color: "#34d399", fontWeight: 700 }}>
                             {row.credit_uplift_pts >= 0 ? "+" : ""}{row.credit_uplift_pts} pts
                           </td>
                           <td className="num">{row.sdg12_efficiency_score} / 100</td>
-                          <td className="num">
-                            {row.emergency_runway_months} mos (+{row.runway_gain_months})
+                          <td className="num">{row.emergency_runway_months} mos (+{row.runway_gain_months})</td>
+                          <td className="num" style={{ color: "#fb923c", fontWeight: 600 }}>
+                            {row.annual_waste_avoided.toLocaleString()}
                           </td>
-                          <td className="num">{row.annual_waste_avoided.toLocaleString()}</td>
                         </tr>
                       );
                     })}

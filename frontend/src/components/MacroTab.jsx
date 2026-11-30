@@ -1,4 +1,14 @@
 import React, { useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Globe2, Landmark, Search, ShieldCheck, Smartphone, Wifi } from "lucide-react";
 
 export default function MacroTab({
@@ -37,6 +47,19 @@ export default function MacroTab({
     });
   }, [macroData.rows, searchQuery, sortField, sortAsc]);
 
+  const chartData = useMemo(
+    () =>
+      filteredRows.slice(0, 10).map((r) => ({
+        name: r.iso3,
+        economy: r.economy,
+        Formal: r.borrowed_formal_pct,
+        TotalBorrowing: r.borrowed_any_pct,
+        DigitalPay: r.digital_payment_pct,
+        ReadinessIdx: r.cash_flow_credit_readiness_index,
+      })),
+    [filteredRows]
+  );
+
   const toggleSort = (field) => {
     if (sortField === field) {
       setSortAsc(!sortAsc);
@@ -53,59 +76,68 @@ export default function MacroTab({
         <div className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">LMIC Formal vs. Any Borrowing</span>
-            <span className="kpi-icon kpi-icon-teal"><Landmark size={16} /></span>
+            <span className="kpi-icon kpi-icon-red"><Landmark size={16} /></span>
           </div>
           <div className="kpi-value">
             {lmicBench ? `${lmicBench.borrowed_formal_pct}% vs ${lmicBench.borrowed_any_pct}%` : "24% vs 59%"}
           </div>
           <div className="kpi-sub">
             Informal credit gap:{" "}
-            <strong>{lmicBench ? `${lmicBench.informal_credit_gap_pct} pts` : "35 pts"}</strong> (Global Findex 2025)
+            <strong style={{ color: "#f87171" }}>
+              {lmicBench ? `${lmicBench.informal_credit_gap_pct} pts` : "35 pts"}
+            </strong>{" "}
+            (Global Findex 2025)
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">Digital Payment Trail (LMIC)</span>
-            <span className="kpi-icon kpi-icon-sky"><Wifi size={16} /></span>
+            <span className="kpi-icon kpi-icon-blue"><Wifi size={16} /></span>
           </div>
-          <div className="kpi-value">{lmicBench ? `${lmicBench.digital_payment_pct}%` : "62%"}</div>
+          <div className="kpi-value" style={{ color: "#38bdf8" }}>
+            {lmicBench ? `${lmicBench.digital_payment_pct}%` : "62%"}
+          </div>
           <div className="kpi-sub">
-            {lmicBench ? `${lmicBench.digital_merchant_payment_pct}%` : "44%"} digital merchant payments; 82% of account owners
+            {lmicBench ? `${lmicBench.digital_merchant_payment_pct}%` : "44%"} digital merchant payments
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">Emergency Resilience (LMIC)</span>
-            <span className="kpi-icon kpi-icon-emerald"><ShieldCheck size={16} /></span>
+            <span className="kpi-icon kpi-icon-green"><ShieldCheck size={16} /></span>
           </div>
-          <div className="kpi-value">{lmicBench ? `${lmicBench.emergency_resilience_pct}%` : "56%"}</div>
+          <div className="kpi-value" style={{ color: "#34d399" }}>
+            {lmicBench ? `${lmicBench.emergency_resilience_pct}%` : "56%"}
+          </div>
           <div className="kpi-sub">
-            {lmicBench ? `~${lmicBench.two_month_buffer_pct}%` : "~51%"} can cover 2+ months of household expenses
+            {lmicBench ? `~${lmicBench.two_month_buffer_pct}%` : "~51%"} cover 2+ months expenses
           </div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-head">
             <span className="kpi-label">Mobile Phone Reach (LMIC)</span>
-            <span className="kpi-icon kpi-icon-amber"><Smartphone size={16} /></span>
+            <span className="kpi-icon kpi-icon-orange"><Smartphone size={16} /></span>
           </div>
-          <div className="kpi-value">{lmicBench ? `${lmicBench.owns_mobile_phone_pct}%` : "84%"}</div>
+          <div className="kpi-value" style={{ color: "#fb923c" }}>
+            {lmicBench ? `${lmicBench.owns_mobile_phone_pct}%` : "84%"}
+          </div>
           <div className="kpi-sub">
-            World benchmark: {worldBench ? `${worldBench.owns_mobile_phone_pct}%` : "86%"} ·{" "}
-            {lmicBench ? `${lmicBench.phone_password_pct}%` : "60%"} password-protected
+            World: {worldBench ? `${worldBench.owns_mobile_phone_pct}%` : "86%"} ·{" "}
+            {lmicBench ? `${lmicBench.phone_password_pct}%` : "60%"} secured
           </div>
         </div>
       </div>
 
-      {/* Filters + Charts */}
-      <div className="card">
+      {/* Filters + Live Recharts */}
+      <div className="card card-glow-blue">
         <div className="card-header-row">
           <div>
             <h2>Global Findex 2025 &amp; IMF Macro Explorer</h2>
             <p className="muted-sub">
-              2024 World Bank Global Findex micro-finance inclusion metrics paired with IMF CPI inflation &amp; lending rates.
+              2024 World Bank Global Findex micro-finance benchmarks paired with IMF CPI inflation &amp; lending rates.
             </p>
           </div>
           <span className="pill pill-ok">
@@ -151,77 +183,65 @@ export default function MacroTab({
           </select>
         </div>
 
-        <div className="grid-2" style={{ marginBottom: 20 }}>
+        {/* Real-Time Recharts Macro Charts */}
+        <div className="grid-2" style={{ marginBottom: 18 }}>
           <div className="sub-panel">
-            <div className="sub-panel-head">
-              <h3>Formal vs. Any Borrowing (% Adults, 2024)</h3>
-              <div className="legend-inline">
-                <span><i className="dot" style={{ background: "#0f766e" }} /> Formal</span>
-                <span><i className="dot" style={{ background: "#cbd5e1" }} /> Any (Total)</span>
-              </div>
+            <h3>Formal Credit vs. Total Borrowing &amp; Digital Trail (%)</h3>
+            <div className="chart-wrap">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#090d16",
+                      border: "1px solid rgba(59,130,246,0.45)",
+                      borderRadius: 10,
+                      color: "#fff",
+                      fontSize: 12,
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="Formal" name="Formal Borrow %" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="TotalBorrowing" name="Any Borrow %" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="DigitalPay" name="Digital Pay %" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            {filteredRows.slice(0, 10).map((row) => (
-              <div className="bar-row" key={row.iso3}>
-                <span className="bar-label" title={row.economy}>{row.economy}</span>
-                <div
-                  className="bar-track"
-                  title={`${row.economy}: Formal ${row.borrowed_formal_pct}% vs Any ${row.borrowed_any_pct}% (Gap ${row.informal_credit_gap_pct} pts)`}
-                >
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${Math.min(100, row.borrowed_any_pct)}%`,
-                      background: "#cbd5e1",
-                      position: "absolute",
-                      inset: 0,
-                    }}
-                  />
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${Math.min(100, row.borrowed_formal_pct)}%`,
-                      background: "linear-gradient(90deg, #0f766e, #14b8a6)",
-                      position: "relative",
-                    }}
-                  />
-                </div>
-                <span className="bar-num">
-                  {row.borrowed_formal_pct}% / {row.borrowed_any_pct}%
-                </span>
-              </div>
-            ))}
           </div>
 
           <div className="sub-panel">
-            <div className="sub-panel-head">
-              <h3>Digital Payments &amp; Cash-Flow Readiness</h3>
-              <div className="legend-inline">
-                <span><i className="dot" style={{ background: "#0284c7" }} /> Digital Payment %</span>
-              </div>
-            </div>
-            {filteredRows.slice(0, 10).map((row) => (
-              <div className="bar-row" key={row.iso3}>
-                <span className="bar-label" title={row.economy}>{row.economy}</span>
-                <div
-                  className="bar-track"
-                  title={`${row.economy}: Digital Payments ${row.digital_payment_pct}% | Readiness Index ${row.cash_flow_credit_readiness_index}`}
-                >
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${Math.min(100, row.digital_payment_pct)}%`,
-                      background: "linear-gradient(90deg, #0284c7, #38bdf8)",
+            <h3>Cash-Flow Credit Readiness Index (Top Filtered)</h3>
+            <div className="chart-wrap">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#090d16",
+                      border: "1px solid rgba(249,115,22,0.45)",
+                      borderRadius: 10,
+                      color: "#fff",
+                      fontSize: 12,
                     }}
                   />
-                </div>
-                <span className="bar-num">
-                  {row.digital_payment_pct}% · Idx {row.cash_flow_credit_readiness_index}
-                </span>
-              </div>
-            ))}
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar
+                    dataKey="ReadinessIdx"
+                    name="Cash-Flow Credit Readiness Index"
+                    fill="#f97316"
+                    radius={[5, 5, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 
+        {/* Sortable Table */}
         <div className="table-wrap">
           <table>
             <thead>
@@ -247,14 +267,14 @@ export default function MacroTab({
                   <td>{r.region}</td>
                   <td><span className="chip-muted">{r.income_group}</span></td>
                   <td className="num">{r.has_account_pct}%</td>
-                  <td className="num">{r.borrowed_formal_pct}%</td>
+                  <td className="num" style={{ color: "#34d399", fontWeight: 600 }}>{r.borrowed_formal_pct}%</td>
                   <td className="num">
                     <span className="gap-badge">{r.informal_credit_gap_pct} pts</span>
                   </td>
                   <td className="num">{r.inflation_cpi_pct}%</td>
                   <td className="num">{r.lending_rate_pct}%</td>
                   <td className="num">
-                    <strong style={{ color: "#0f766e" }}>{r.cash_flow_credit_readiness_index}</strong>
+                    <strong style={{ color: "#fb923c" }}>{r.cash_flow_credit_readiness_index}</strong>
                   </td>
                 </tr>
               ))}
@@ -270,7 +290,7 @@ export default function MacroTab({
         </div>
 
         <div className="note-box" style={{ marginTop: 14 }}>
-          <strong>Scientific Boundary:</strong> Global Findex 2025 &amp; IMF benchmarks frame the macro credit-gap thesis and remain strictly separate from the transaction-level XGBoost training datasets.
+          <strong>Scientific Boundary:</strong> Global Findex 2025 &amp; IMF survey benchmarks stay strictly separate from transaction-level XGBoost model training.
         </div>
       </div>
     </section>

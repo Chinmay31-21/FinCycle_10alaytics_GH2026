@@ -5,30 +5,35 @@ import {
   Database,
   Globe2,
   HelpCircle,
+  LogOut,
   Settings,
   Sliders,
   Sparkles,
+  User,
   WifiOff,
 } from "lucide-react";
-import { fetchJson, getApiBase, setApiBase } from "./api";
+import { fetchJson, getApiBase, getAuthToken, setApiBase, setAuthToken } from "./api";
 import GuidedTour from "./components/GuidedTour";
+import LoginPage from "./components/LoginPage";
 import MacroTab from "./components/MacroTab";
 import ScorerTab from "./components/ScorerTab";
 import SimulatorTab from "./components/SimulatorTab";
 import HistoryProofTab from "./components/HistoryProofTab";
+import ProfileTab from "./components/ProfileTab";
 
 const TOUR_STORAGE_KEY = "fincycle_tour_completed";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState("macro");
+  const [user, setUser] = useState(null);
+  const [demoAccounts, setDemoAccounts] = useState([]);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [activeTab, setActiveTab] = useState("scorer");
   const [error, setError] = useState("");
   const [health, setHealth] = useState(null);
 
   // Guided Tour & API Settings UI state
-  const [tourOpen, setTourOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(TOUR_STORAGE_KEY) !== "true";
-  });
+  const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [apiInput, setApiInput] = useState(() => getApiBase());
@@ -44,7 +49,7 @@ export default function App() {
   const [regionFilter, setRegionFilter] = useState("All");
   const [incomeFilter, setIncomeFilter] = useState("All");
 
-  // Tab 2 & 3: Presets, Scorer & Simulator
+  // Tab 2 & 3: Presets, Scorer, Session Real-Time Telemetry & Simulator
   const [presets, setPresets] = useState({});
   const [activePreset, setActivePreset] = useState("borderline_trader");
   const [creditOptions, setCreditOptions] = useState({});
@@ -58,6 +63,7 @@ export default function App() {
   const [scoring, setScoring] = useState(false);
   const [scoreResult, setScoreResult] = useState(null);
   const [savedNotice, setSavedNotice] = useState("");
+  const [sessionCalculations, setSessionCalculations] = useState([]);
 
   const [wasteCutPct, setWasteCutPct] = useState(50);
   const [stabilizationPct, setStabilizationPct] = useState(50);
@@ -75,7 +81,7 @@ export default function App() {
       const data = await fetchJson("/api/assessments?limit=50");
       setAssessments(data.items || []);
     } catch {
-      // ignore if initial backend unavailable; handled by main error banner
+      // handled cleanly by main health check
     } finally {
       setLoadingAssessments(false);
     }
@@ -112,6 +118,21 @@ export default function App() {
         ]);
         setScoreResult(scored);
         setSimResult(simulated);
+
+        // Stream calculation snapshot into real-time session charts
+        setSessionCalculations((prev) => {
+          const nextIdx = prev.length + 1;
+          const nextEntry = {
+            step: `Calc #${nextIdx}`,
+            label: label || "Calculation",
+            credit_readiness: scored.formal_credit_readiness_pct,
+            sdg12_score: scored.sdg12_efficiency_score,
+            monthly_waste: scored.predicted_monthly_waste_savings,
+            annual_waste: scored.predicted_annual_waste_savings,
+          };
+          return [...prev.slice(-14), nextEntry];
+        });
+
         if (shouldSave && scored.saved_assessment_id) {
           setSavedNotice(`Saved to SQLite as Assessment #${scored.saved_assessment_id}`);
           loadAssessments();
@@ -128,11 +149,12 @@ export default function App() {
   const bootstrapApp = useCallback(async () => {
     setError("");
     try {
-      const [healthResp, presetsResp, metricsResp, macroResp, assessmentsResp] = await Promise.all([
+      const [healthResp, presetsResp, metricsResp, macroResp, demoResp, assessmentsResp] = await Promise.all([
         fetchJson("/api/health"),
         fetchJson("/api/presets"),
         fetchJson("/api/metrics"),
         fetchJson("/api/macro"),
+        fetchJson("/api/auth/demo-accounts"),
         fetchJson("/api/assessments?limit=50"),
       ]);
       setHealth(healthResp);
@@ -143,18 +165,44 @@ export default function App() {
       setSdg12Bounds(presetsResp.sdg12_bounds || {});
       setMetricsData(metricsResp);
       setMacroData(macroResp);
+      setDemoAccounts(demoResp.accounts || []);
       setAssessments(assessmentsResp.items || []);
 
-      const initial = presetsResp.presets.borderline_trader;
+      let resolvedUser = null;
+      if (getAuthToken()) {
+        try {
+          const meResp = await fetchJson("/api/auth/me");
+          resolvedUser = meResp.user;
+          setUser(resolvedUser);
+        } catch {
+          setAuthToken(null);
+          setUser(null);
+        }
+      }
+
+      const targetPresetKey = resolvedUser?.default_preset || "borderline_trader";
+      const initial = presetsResp.presets[targetPresetKey] || presetsResp.presets.borderline_trader;
       if (initial) {
+        setActivePreset(targetPresetKey);
         setCreditForm(initial.credit);
         setConsumptionForm(initial.consumption);
         setProfileLabel(initial.label);
-        await runScoreAndSim(initial.credit, initial.consumption, 50, 50, 6, false, initial.label);
+        setWasteCutPct(resolvedUser?.waste_reduction_goal_pct ?? 50);
+        await runScoreAndSim(
+          initial.credit,
+          initial.consumption,
+          resolvedUser?.waste_reduction_goal_pct ?? 50,
+          50,
+          6,
+          false,
+          initial.label
+        );
       }
     } catch (err) {
       setHealth(null);
-      setError(`Backend connection error: ${err.message}. Verify FastAPI is running on port 8000 or update API Settings.`);
+      setError(`Backend connection error: ${err.message}. Verify FastAPI is running on port 8000.`);
+    } finally {
+      setAuthReady(true);
     }
   }, [runScoreAndSim]);
 
@@ -172,10 +220,73 @@ export default function App() {
         const data = await fetchJson(`/api/macro${query}`);
         setMacroData(data);
       } catch {
-        // handled cleanly by bootstrap error
+        // handled via main health error
       }
     })();
   }, [regionFilter, incomeFilter]);
+
+  async function applyPostAuthSetup(authSession) {
+    setAuthToken(authSession.token);
+    setUser(authSession.user);
+
+    const presetKey = authSession.user.default_preset || "borderline_trader";
+    const preset = presets[presetKey] || presets.borderline_trader;
+    const goalCut = authSession.user.waste_reduction_goal_pct ?? 50;
+    if (preset) {
+      setActivePreset(presetKey);
+      setCreditForm(preset.credit);
+      setConsumptionForm(preset.consumption);
+      setProfileLabel(preset.label);
+      setWasteCutPct(goalCut);
+      await runScoreAndSim(preset.credit, preset.consumption, goalCut, 50, 6, false, preset.label);
+    }
+    loadAssessments();
+
+    if (typeof window !== "undefined" && window.localStorage.getItem(TOUR_STORAGE_KEY) !== "true") {
+      setTourStep(0);
+      setTourOpen(true);
+    }
+  }
+
+  async function handleLogin(creds) {
+    const res = await fetchJson("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(creds),
+    });
+    await applyPostAuthSetup(res);
+  }
+
+  async function handleRegister(payload) {
+    const res = await fetchJson("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    await applyPostAuthSetup(res);
+  }
+
+  async function handleLogout() {
+    try {
+      await fetchJson("/api/auth/logout", { method: "POST" });
+    } catch {
+      // clear local token anyway
+    }
+    setAuthToken(null);
+    setUser(null);
+    setActiveTab("scorer");
+  }
+
+  async function handleSaveProfile(updates) {
+    const res = await fetchJson("/api/auth/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    if (res.user) {
+      setUser(res.user);
+    }
+  }
 
   function handleSelectPreset(key) {
     const p = presets[key];
@@ -255,9 +366,86 @@ export default function App() {
     bootstrapApp();
   }
 
+  // Reusable API Settings modal/popover for both pre-login & main workspace
+  const settingsPopover = settingsOpen && (
+    <form className="settings-popover" onSubmit={handleSaveApiBase}>
+      <div className="settings-title">FastAPI Backend Endpoint</div>
+      <p className="settings-desc">
+        Leave blank for same-origin (<code>localhost:8000</code>), or enter your hosted Render / ngrok URL.
+      </p>
+      <input
+        type="text"
+        placeholder="e.g. http://127.0.0.1:8000"
+        value={apiInput}
+        onChange={(e) => setApiInput(e.target.value)}
+      />
+      <div className="settings-btns">
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={() => {
+            setApiInput("");
+            setApiBase("");
+            setSettingsOpen(false);
+            bootstrapApp();
+          }}
+        >
+          Reset
+        </button>
+        <button type="submit" className="btn-primary">
+          Apply
+        </button>
+      </div>
+    </form>
+  );
+
+  // Show atmospheric Pre-Login Homepage & Auth Portal if unauthenticated
+  if (!authReady) {
+    return (
+      <div className="login-stage" style={{ backgroundImage: "url(/images/fincycle-hero-bg.jpg)" }}>
+        <div className="login-scrim" />
+        <div className="login-shell" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "85vh" }}>
+          <div className="card card-glow-orange">
+            <strong>Initializing FinCycle Neural &amp; SQLite Engine...</strong>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <LoginPage
+          health={health}
+          metricsData={metricsData}
+          demoAccounts={demoAccounts}
+          error={error}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+          onOpenApiSettings={() => setSettingsOpen((prev) => !prev)}
+        />
+        {settingsOpen && (
+          <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>
+            <div onClick={(e) => e.stopPropagation()} style={{ position: "relative" }}>
+              <div style={{ position: "relative" }}>{settingsPopover}</div>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  const userInitials = (user.full_name || "FC")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
     <div className="app-shell">
-      {/* Top Header */}
+      {/* Top Metallic Header */}
       <header className="hero-header">
         <div className="brand-block">
           <div className="brand-title-row">
@@ -266,8 +454,8 @@ export default function App() {
             <span className="pill pill-dark">UN SDG 12 &amp; SDG 8</span>
           </div>
           <p className="brand-sub">
-            Cash-Flow Credit Readiness, TreeSHAP Explainability &amp; Consumption Waste-Efficiency Engine · Team{" "}
-            <strong>The Third Eye of Agamotto</strong>
+            Cash-Flow Credit Readiness, TreeSHAP &amp; Real-Time Waste Analytics · Team{" "}
+            <strong style={{ color: "#fdba74" }}>The Third Eye of Agamotto</strong>
           </p>
         </div>
 
@@ -301,41 +489,26 @@ export default function App() {
               onClick={() => setSettingsOpen((prev) => !prev)}
               aria-label="API Settings"
             >
-              <Settings size={15} /> API Settings
+              <Settings size={15} /> API
             </button>
-
-            {settingsOpen && (
-              <form className="settings-popover" onSubmit={handleSaveApiBase}>
-                <div className="settings-title">FastAPI Backend Endpoint</div>
-                <p className="settings-desc">
-                  Leave empty for same-origin (`localhost:8000` or Vite proxy), or paste a Render / ngrok HTTPS URL.
-                </p>
-                <input
-                  type="text"
-                  placeholder="e.g. http://127.0.0.1:8000"
-                  value={apiInput}
-                  onChange={(e) => setApiInput(e.target.value)}
-                />
-                <div className="settings-btns">
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => {
-                      setApiInput("");
-                      setApiBase("");
-                      setSettingsOpen(false);
-                      bootstrapApp();
-                    }}
-                  >
-                    Reset Default
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    Apply &amp; Reconnect
-                  </button>
-                </div>
-              </form>
-            )}
+            {settingsPopover}
           </div>
+
+          <button
+            type="button"
+            className="user-chip"
+            onClick={() => setActiveTab("profile")}
+            title="View Profile & Personal Telemetry"
+          >
+            <span className="user-dot" style={{ background: user.avatar_color || "#f97316" }}>
+              {userInitials}
+            </span>
+            <span>{user.full_name.split(" ")[0]}</span>
+          </button>
+
+          <button type="button" className="btn-header" onClick={handleLogout} title="Sign Out">
+            <LogOut size={14} /> Sign Out
+          </button>
         </div>
       </header>
 
@@ -348,7 +521,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 4-Tab Navigation */}
+      {/* 5-Tab Navigation */}
       <nav className="nav-tabs" aria-label="Primary Views">
         <button
           type="button"
@@ -364,7 +537,7 @@ export default function App() {
           onClick={() => setActiveTab("scorer")}
         >
           <Compass size={16} />
-          <span>2. Dual Scorer &amp; SHAP</span>
+          <span>2. Dual Scorer &amp; Live Charts</span>
         </button>
         <button
           type="button"
@@ -382,6 +555,14 @@ export default function App() {
           <Database size={16} />
           <span>4. History &amp; Model Proof</span>
           {assessments.length > 0 && <span className="tab-count">{assessments.length}</span>}
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === "profile" ? "active" : ""}`}
+          onClick={() => setActiveTab("profile")}
+        >
+          <User size={16} />
+          <span>5. Profile</span>
         </button>
       </nav>
 
@@ -410,6 +591,7 @@ export default function App() {
           saveHistory={saveHistory}
           scoring={scoring}
           scoreResult={scoreResult}
+          sessionCalculations={sessionCalculations}
           savedNotice={savedNotice}
           onSelectPreset={handleSelectPreset}
           onCreditChange={updateCreditField}
@@ -451,6 +633,18 @@ export default function App() {
           onRefreshAssessments={loadAssessments}
           onLoadAssessment={handleLoadAssessment}
           onDeleteAssessment={handleDeleteAssessment}
+        />
+      )}
+
+      {activeTab === "profile" && (
+        <ProfileTab
+          user={user}
+          assessments={assessments}
+          sessionCalculations={sessionCalculations}
+          presets={presets}
+          onSaveProfile={handleSaveProfile}
+          onLogout={handleLogout}
+          onNavigateTab={setActiveTab}
         />
       )}
 

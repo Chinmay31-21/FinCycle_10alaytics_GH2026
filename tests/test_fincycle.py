@@ -141,6 +141,36 @@ class FinCycleEndToEndTests(unittest.TestCase):
         r_graph = self.client.get("/api/graphs/01_credit_confusion_matrix.png")
         self.assertEqual(r_graph.status_code, 200)
 
+    def test_auth_and_profile_flow(self):
+        r_demo = self.client.get("/api/auth/demo-accounts")
+        self.assertEqual(r_demo.status_code, 200)
+        self.assertGreaterEqual(len(r_demo.json()["accounts"]), 3)
+
+        r_login = self.client.post(
+            "/api/auth/login",
+            json={"email": "trader@fincycle.ai", "password": "fincycle2026"},
+        )
+        self.assertEqual(r_login.status_code, 200)
+        token = r_login.json()["token"]
+        self.assertEqual(r_login.json()["user"]["email"], "trader@fincycle.ai")
+
+        headers = {"Authorization": f"Bearer {token}"}
+        r_me = self.client.get("/api/auth/me", headers=headers)
+        self.assertEqual(r_me.status_code, 200)
+        self.assertEqual(r_me.json()["user"]["email"], "trader@fincycle.ai")
+
+        r_upd = self.client.put(
+            "/api/auth/profile",
+            headers=headers,
+            json={"waste_reduction_goal_pct": 60},
+        )
+        self.assertEqual(r_upd.status_code, 200)
+        self.assertEqual(r_upd.json()["user"]["waste_reduction_goal_pct"], 60)
+
+        r_out = self.client.post("/api/auth/logout", headers=headers)
+        self.assertEqual(r_out.status_code, 200)
+        self.assertTrue(r_out.json()["logged_out"])
+
 
 if __name__ == "__main__":
     unittest.main()

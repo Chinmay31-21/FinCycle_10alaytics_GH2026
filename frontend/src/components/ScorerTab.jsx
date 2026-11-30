@@ -1,15 +1,52 @@
-import React, { useState } from "react";
-import { BookmarkPlus, CheckCircle2, Cpu, Leaf, Play, ShieldAlert, TrendingUp, Wallet } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  BookmarkPlus,
+  CheckCircle2,
+  Cpu,
+  Leaf,
+  Play,
+  ShieldAlert,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import RadialGauge from "./RadialGauge";
 
 function pathwayStyle(riskTier = "") {
   if (riskTier.startsWith("Low Risk")) {
-    return { background: "#ecfdf5", color: "#065f46", border: "1px solid #6ee7b7" };
+    return {
+      background: "rgba(16, 185, 129, 0.14)",
+      color: "#6ee7b7",
+      border: "1px solid rgba(16, 185, 129, 0.45)",
+      boxShadow: "0 0 22px rgba(16, 185, 129, 0.16)",
+    };
   }
   if (riskTier.startsWith("Moderate Risk")) {
-    return { background: "#fffbeb", color: "#92400e", border: "1px solid #fcd34d" };
+    return {
+      background: "rgba(249, 115, 22, 0.15)",
+      color: "#fdba74",
+      border: "1px solid rgba(249, 115, 22, 0.48)",
+      boxShadow: "0 0 22px rgba(249, 115, 22, 0.18)",
+    };
   }
-  return { background: "#fef2f2", color: "#991b1b", border: "1px solid #fca5a5" };
+  return {
+    background: "rgba(239, 68, 68, 0.16)",
+    color: "#fca5a5",
+    border: "1px solid rgba(239, 68, 68, 0.5)",
+    boxShadow: "0 0 22px rgba(239, 68, 68, 0.18)",
+  };
 }
 
 function getBoundHint(boundsObj, field) {
@@ -31,6 +68,7 @@ export default function ScorerTab({
   saveHistory,
   scoring,
   scoreResult,
+  sessionCalculations,
   savedNotice,
   onSelectPreset,
   onCreditChange,
@@ -49,15 +87,41 @@ export default function ScorerTab({
     ? Math.max(...scoreResult.category_waste_breakdown.map((c) => c.estimated_monthly_waste), 1)
     : 1;
 
+  // Real-time Monthly Cash-Flow Allocation Breakdown computed on every calculation
+  const allocationData = useMemo(() => {
+    if (!scoreResult) return [];
+    const fixed = Number(consumptionForm.Rent || 0) + Number(consumptionForm.Loan_Repayment || 0) + Number(consumptionForm.Insurance || 0);
+    const variable =
+      Number(consumptionForm.Groceries || 0) +
+      Number(consumptionForm.Transport || 0) +
+      Number(consumptionForm.Utilities || 0) +
+      Number(consumptionForm.Eating_Out || 0) +
+      Number(consumptionForm.Entertainment || 0) +
+      Number(consumptionForm.Healthcare || 0) +
+      Number(consumptionForm.Education || 0) +
+      Number(consumptionForm.Miscellaneous || 0);
+    const waste = Math.min(variable, Number(scoreResult.predicted_monthly_waste_savings || 0));
+    const essentialVar = Math.max(0, variable - waste);
+    const income = Number(consumptionForm.Income || 0);
+    const surplus = Math.max(0, income - fixed - variable);
+
+    return [
+      { name: "Essential Ops", value: Math.round(essentialVar), color: "#3b82f6" },
+      { name: "Fixed Debt/Rent", value: Math.round(fixed), color: "#f97316" },
+      { name: "Recoverable Waste", value: Math.round(waste), color: "#ef4444" },
+      { name: "Monthly Surplus", value: Math.round(surplus), color: "#10b981" },
+    ].filter((d) => d.value > 0);
+  }, [consumptionForm, scoreResult]);
+
   return (
     <section className="stack-lg">
       {/* Preset Archetype Bar */}
-      <div className="card">
+      <div className="card card-glow-orange">
         <div className="card-header-row">
           <div>
             <h2>Merchant Archetype Presets &amp; Live Dual-Scoring</h2>
             <p className="muted-sub">
-              Load a verified merchant profile or customize any cash-flow, credit, and spending parameter below.
+              Load a verified merchant profile or adjust inputs below — every calculation streams into real-time charts.
             </p>
           </div>
           {scoreResult?.model_families && (
@@ -90,7 +154,7 @@ export default function ScorerTab({
         </div>
       </div>
 
-      {/* Main Split: Left Inputs | Right Gauges & Explainability */}
+      {/* Main Split: Left Inputs | Right Gauges & Real-Time Charts */}
       <div className="scorer-layout">
         {/* Left Column: Inputs */}
         <div className="card input-column">
@@ -356,7 +420,7 @@ export default function ScorerTab({
                 checked={saveHistory}
                 onChange={(e) => onSaveHistoryChange(e.target.checked)}
               />
-              <span>Persist run to SQLite (`fincycle.db`)</span>
+              <span>Auto-save calculation to SQLite (`fincycle.db`)</span>
             </label>
 
             <div className="submit-btn-row">
@@ -367,14 +431,14 @@ export default function ScorerTab({
                 disabled={scoring}
                 onClick={() => onRunScore(saveHistory)}
               >
-                <Play size={15} /> {scoring ? "Scoring..." : "Run Dual Score"}
+                <Play size={15} /> {scoring ? "Calculating..." : "Calculate Dual Score"}
               </button>
               <button
                 type="button"
                 className="btn-secondary"
                 disabled={scoring}
                 onClick={() => onRunScore(true)}
-                title="Score and immediately save snapshot to SQLite"
+                title="Score and save snapshot to SQLite"
               >
                 <BookmarkPlus size={15} /> Save Snapshot
               </button>
@@ -388,7 +452,7 @@ export default function ScorerTab({
           </div>
         </div>
 
-        {/* Right Column: Dual Gauges, KPIs, SHAP, SDG12 */}
+        {/* Right Column: Dual Gauges, Real-Time Calculation Charts, SHAP, SDG12 */}
         <div className="stack-md">
           {scoreResult ? (
             <>
@@ -412,7 +476,8 @@ export default function ScorerTab({
                   unit="%"
                   label="Formal Credit Readiness"
                   sublabel={`Model A: ${scoreResult.model_families?.credit} + ${scoreResult.model_families?.credit_calibration}`}
-                  color="#0284c7"
+                  color="#3b82f6"
+                  glow="rgba(59, 130, 246, 0.55)"
                 />
                 <RadialGauge
                   value={scoreResult.sdg12_efficiency_score}
@@ -420,24 +485,25 @@ export default function ScorerTab({
                   unit="score"
                   label="SDG 12 Resource Efficiency"
                   sublabel={`Waste-to-income: ${scoreResult.waste_pct_of_income}% · Model B: ${scoreResult.model_families?.sdg12}`}
-                  color="#0f766e"
+                  color="#10b981"
+                  glow="rgba(16, 185, 129, 0.55)"
                 />
               </div>
 
               <div className="grid-4">
                 <div className="mini-stat">
-                  <span className="mini-label"><Leaf size={13} /> Monthly Waste</span>
-                  <strong>{scoreResult.predicted_monthly_waste_savings.toLocaleString()}</strong>
+                  <span className="mini-label"><Leaf size={13} color="#34d399" /> Monthly Waste</span>
+                  <strong style={{ color: "#f87171" }}>{scoreResult.predicted_monthly_waste_savings.toLocaleString()}</strong>
                   <small>Recoverable / mo</small>
                 </div>
                 <div className="mini-stat">
-                  <span className="mini-label"><TrendingUp size={13} /> Annual Savings</span>
-                  <strong>{scoreResult.predicted_annual_waste_savings.toLocaleString()}</strong>
+                  <span className="mini-label"><TrendingUp size={13} color="#fb923c" /> Annual Savings</span>
+                  <strong style={{ color: "#fb923c" }}>{scoreResult.predicted_annual_waste_savings.toLocaleString()}</strong>
                   <small>12-month potential</small>
                 </div>
                 <div className="mini-stat">
-                  <span className="mini-label"><Wallet size={13} /> Emergency Runway</span>
-                  <strong>{scoreResult.emergency_runway_months} mos</strong>
+                  <span className="mini-label"><Wallet size={13} color="#38bdf8" /> Emergency Runway</span>
+                  <strong style={{ color: "#38bdf8" }}>{scoreResult.emergency_runway_months} mos</strong>
                   <small>Liquid cash buffer</small>
                 </div>
                 <div className="mini-stat">
@@ -447,17 +513,109 @@ export default function ScorerTab({
                 </div>
               </div>
 
+              {/* REAL-TIME USER CALCULATION CHARTS */}
+              <div className="grid-2">
+                <div className="card card-glow-blue">
+                  <h3>Live Cash-Flow &amp; Waste Split</h3>
+                  <p className="muted-sub" style={{ marginBottom: 8 }}>
+                    Real-time monthly cash split from this calculation.
+                  </p>
+                  <div className="chart-wrap" style={{ height: 225 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={allocationData}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={52}
+                          outerRadius={82}
+                          paddingAngle={3}
+                        >
+                          {allocationData.map((entry) => (
+                            <Cell key={entry.name} fill={entry.color} stroke="rgba(5,7,11,0.8)" strokeWidth={2} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            background: "#090d16",
+                            border: "1px solid rgba(59,130,246,0.45)",
+                            borderRadius: 10,
+                            color: "#fff",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="card card-glow-green">
+                  <h3>Real-Time Session Calculation Stream</h3>
+                  <p className="muted-sub" style={{ marginBottom: 8 }}>
+                    Live score changes across calculations you run in this session ({sessionCalculations.length} runs).
+                  </p>
+                  <div className="chart-wrap" style={{ height: 225 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={sessionCalculations} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="gradCreditBlue" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                          </linearGradient>
+                          <linearGradient id="gradSdgGreen" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                        <XAxis dataKey="step" stroke="#94a3b8" fontSize={11} />
+                        <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={11} />
+                        <Tooltip
+                          contentStyle={{
+                            background: "#090d16",
+                            border: "1px solid rgba(249,115,22,0.45)",
+                            borderRadius: 10,
+                            color: "#fff",
+                            fontSize: 12,
+                          }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Area
+                          type="monotone"
+                          dataKey="credit_readiness"
+                          name="Credit %"
+                          stroke="#38bdf8"
+                          fill="url(#gradCreditBlue)"
+                          strokeWidth={2.5}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="sdg12_score"
+                          name="SDG 12"
+                          stroke="#34d399"
+                          fill="url(#gradSdgGreen)"
+                          strokeWidth={2.5}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+
               <div className="card">
                 <div className="card-header-row" style={{ marginBottom: 10 }}>
                   <div>
                     <h3>TreeSHAP Feature Attribution (Credit Log-Odds)</h3>
                     <p className="muted-sub">
-                      Exact fold-averaged C++ TreeSHAP contributions explaining this decision.
+                      Exact fold-averaged C++ TreeSHAP contributions explaining this calculation.
                     </p>
                   </div>
                   <div className="legend-inline">
-                    <span><i className="dot" style={{ background: "#059669" }} /> Boosts Credit</span>
-                    <span><i className="dot" style={{ background: "#dc2626" }} /> Risk Stress</span>
+                    <span><i className="dot" style={{ background: "#10b981" }} /> Boosts Credit</span>
+                    <span><i className="dot" style={{ background: "#ef4444" }} /> Risk Stress</span>
                   </div>
                 </div>
 
@@ -515,7 +673,8 @@ export default function ScorerTab({
                           className="bar-fill"
                           style={{
                             width: `${pct}%`,
-                            background: "linear-gradient(90deg, #0d9488, #10b981)",
+                            background: "linear-gradient(90deg, #f97316, #10b981)",
+                            boxShadow: "0 0 10px rgba(249, 115, 22, 0.35)",
                           }}
                         />
                       </div>
@@ -529,7 +688,7 @@ export default function ScorerTab({
             </>
           ) : (
             <div className="card empty-state">
-              Run a dual score on the left to inspect calibrated readiness, pathway routing, and TreeSHAP attribution.
+              Run a calculation on the left to inspect calibrated readiness, live charts, and TreeSHAP attribution.
             </div>
           )}
         </div>

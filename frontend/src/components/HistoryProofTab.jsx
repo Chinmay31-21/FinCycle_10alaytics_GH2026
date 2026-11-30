@@ -16,12 +16,12 @@ export default function HistoryProofTab({
   return (
     <section className="stack-lg">
       {/* Saved SQLite Assessment History */}
-      <div className="card">
+      <div className="card card-glow-blue">
         <div className="card-header-row">
           <div>
-            <h2>Saved Merchant Assessments (SQLite · `fincycle.db`)</h2>
+            <h2>Saved Merchant Assessments (SQLite · <code>fincycle.db</code>)</h2>
             <p className="muted-sub">
-              Persist live runs from the Dual Scorer, reload any snapshot back into the Scorer &amp; Simulator, or remove test entries.
+              Reload any persisted run back into the Dual Scorer &amp; Simulator, or remove test snapshots.
             </p>
           </div>
           <button
@@ -39,7 +39,8 @@ export default function HistoryProofTab({
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Timestamp (UTC)</th>
+                <th>Owner</th>
+                <th>Timestamp</th>
                 <th>Merchant Profile</th>
                 <th>Credit Readiness</th>
                 <th>SDG 12 Score</th>
@@ -52,10 +53,11 @@ export default function HistoryProofTab({
               {(assessments || []).map((item) => (
                 <tr key={item.id}>
                   <td className="mono-tag">#{item.id}</td>
+                  <td><span className="chip-muted">{item.user_email || "demo@fincycle.ai"}</span></td>
                   <td>{new Date(item.created_at).toLocaleString()}</td>
                   <td><strong>{item.profile_label}</strong></td>
-                  <td className="num"><strong>{item.formal_credit_readiness_pct}%</strong></td>
-                  <td className="num">{item.sdg12_efficiency_score} / 100</td>
+                  <td className="num"><strong style={{ color: "#38bdf8" }}>{item.formal_credit_readiness_pct}%</strong></td>
+                  <td className="num" style={{ color: "#34d399", fontWeight: 600 }}>{item.sdg12_efficiency_score} / 100</td>
                   <td className="num">{Number(item.predicted_monthly_waste).toLocaleString()}</td>
                   <td><span className="chip-muted">{item.risk_tier}</span></td>
                   <td>
@@ -81,9 +83,9 @@ export default function HistoryProofTab({
               ))}
               {(!assessments || assessments.length === 0) && (
                 <tr>
-                  <td colSpan={8} className="empty-cell">
+                  <td colSpan={9} className="empty-cell">
                     <Database size={16} style={{ verticalAlign: "middle", marginRight: 6 }} />
-                    No saved assessments in SQLite yet. Go to <strong>Dual Scorer &amp; SHAP</strong> and click <strong>Save Snapshot</strong>.
+                    No saved assessments in SQLite yet. Run a calculation in <strong>Dual Scorer</strong> and click <strong>Save Snapshot</strong>.
                   </td>
                 </tr>
               )}
@@ -94,12 +96,12 @@ export default function HistoryProofTab({
 
       {/* Verified 80/20 Train/Test Proof & Calibration */}
       {metricsData && (
-        <div className="card">
+        <div className="card card-glow-green">
           <div className="card-header-row">
             <div>
               <h2>Verified 80/20 Train/Test Proof &amp; Calibration Diagnostics</h2>
               <p className="muted-sub">
-                Held-out evaluation metrics generated directly by `train_fincycle.py` across 50,000 combined rows.
+                Held-out evaluation metrics generated directly by <code>train_fincycle.py</code> across 50,000 combined rows.
               </p>
             </div>
             <span className="pill pill-ok">
@@ -108,7 +110,6 @@ export default function HistoryProofTab({
           </div>
 
           <div className="grid-2" style={{ marginBottom: 18 }}>
-            {/* Model A Proof */}
             <div className="sub-panel">
               <h3>
                 Model A: Credit &amp; Resilience ({metricsData.credit_model.champion_model} ·{" "}
@@ -121,11 +122,11 @@ export default function HistoryProofTab({
 
               <div className="proof-pills">
                 <span>Acc: <strong>{(metricsData.credit_model.accuracy * 100).toFixed(2)}%</strong></span>
-                <span>ROC-AUC: <strong>{metricsData.credit_model.roc_auc}</strong></span>
+                <span>ROC-AUC: <strong style={{ color: "#38bdf8" }}>{metricsData.credit_model.roc_auc}</strong></span>
                 <span>PR-AUC: <strong>{metricsData.credit_model.pr_auc}</strong></span>
                 <span>F1: <strong>{metricsData.credit_model.f1_score}</strong></span>
                 <span>Brier: <strong>{metricsData.credit_model.brier_score}</strong></span>
-                <span>ECE: <strong>{metricsData.credit_model.ece}</strong></span>
+                <span>ECE: <strong style={{ color: "#34d399" }}>{metricsData.credit_model.ece}</strong></span>
               </div>
 
               {metricsData.credit_model.calibration_comparison && (
@@ -145,12 +146,12 @@ export default function HistoryProofTab({
                           <td>
                             <strong>{method}</strong>{" "}
                             {method === metricsData.credit_model.calibration_method && (
-                              <CheckCircle2 size={13} color="#059669" style={{ verticalAlign: "middle" }} />
+                              <CheckCircle2 size={13} color="#34d399" style={{ verticalAlign: "middle" }} />
                             )}
                           </td>
                           <td className="num">{vals.roc_auc}</td>
                           <td className="num">{vals.brier_score}</td>
-                          <td className="num"><strong>{vals.ece}</strong></td>
+                          <td className="num"><strong style={{ color: "#34d399" }}>{vals.ece}</strong></td>
                         </tr>
                       ))}
                     </tbody>
@@ -159,7 +160,6 @@ export default function HistoryProofTab({
               )}
             </div>
 
-            {/* Model B Proof */}
             <div className="sub-panel">
               <h3>Model B: SDG 12 Waste Regressor ({metricsData.sdg12_model.champion_model})</h3>
               <p className="muted-sub" style={{ marginBottom: 10 }}>
@@ -168,7 +168,7 @@ export default function HistoryProofTab({
               </p>
 
               <div className="proof-pills">
-                <span>R²: <strong>{metricsData.sdg12_model.r2_score}</strong></span>
+                <span>R²: <strong style={{ color: "#fb923c" }}>{metricsData.sdg12_model.r2_score}</strong></span>
                 <span>MAE: <strong>{metricsData.sdg12_model.mae}</strong></span>
                 <span>RMSE: <strong>{metricsData.sdg12_model.rmse}</strong></span>
                 <span>Median Waste: <strong>{metricsData.sdg12_model.median_monthly_waste}</strong></span>
@@ -191,10 +191,10 @@ export default function HistoryProofTab({
                           <td>
                             <strong>{name}</strong>{" "}
                             {name === metricsData.sdg12_model.champion_model && (
-                              <CheckCircle2 size={13} color="#059669" style={{ verticalAlign: "middle" }} />
+                              <CheckCircle2 size={13} color="#34d399" style={{ verticalAlign: "middle" }} />
                             )}
                           </td>
-                          <td className="num">{vals.r2_score}</td>
+                          <td className="num"><strong style={{ color: "#fb923c" }}>{vals.r2_score}</strong></td>
                           <td className="num">{vals.mae}</td>
                           <td className="num">{vals.rmse}</td>
                         </tr>
@@ -206,7 +206,6 @@ export default function HistoryProofTab({
             </div>
           </div>
 
-          {/* 2x2 Diagnostic Graph Gallery with Lightbox */}
           <div className="grid-2">
             {(metricsData.graph_urls || []).map((url) => (
               <button
@@ -236,7 +235,6 @@ export default function HistoryProofTab({
         </div>
       )}
 
-      {/* Lightbox Modal */}
       {lightboxUrl && (
         <div
           className="modal-backdrop"
