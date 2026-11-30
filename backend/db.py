@@ -16,7 +16,7 @@ import pandas as pd
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(CURRENT_DIR)
-DB_PATH = os.path.join(CURRENT_DIR, "fincycle.db")
+DB_PATH = os.environ.get("FINCYCLE_DB_PATH", os.path.join(CURRENT_DIR, "fincycle.db"))
 MACRO_CSV = os.path.join(ROOT_DIR, "Datasets", "findex_imf_macro.csv")
 
 DEMO_SEED_ACCOUNTS = [
