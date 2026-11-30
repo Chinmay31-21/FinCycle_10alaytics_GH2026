@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   Compass,
@@ -87,8 +87,12 @@ export default function App() {
     }
   }, []);
 
+  const profileLabelRef = useRef(profileLabel);
+  profileLabelRef.current = profileLabel;
+
   const runScoreAndSim = useCallback(
-    async (cForm, hForm, cut, stab, months, shouldSave = false, label = profileLabel) => {
+    async (cForm, hForm, cut, stab, months, shouldSave = false, label = undefined) => {
+      const resolvedLabel = label ?? profileLabelRef.current ?? "Custom Merchant Profile";
       setScoring(true);
       setError("");
       setSavedNotice("");
@@ -100,7 +104,7 @@ export default function App() {
             body: JSON.stringify({
               credit: cForm,
               consumption: hForm,
-              profile_label: label || "Custom Merchant Profile",
+              profile_label: resolvedLabel,
               save_history: shouldSave,
             }),
           }),
@@ -124,7 +128,7 @@ export default function App() {
           const nextIdx = prev.length + 1;
           const nextEntry = {
             step: `Calc #${nextIdx}`,
-            label: label || "Calculation",
+            label: resolvedLabel,
             credit_readiness: scored.formal_credit_readiness_pct,
             sdg12_score: scored.sdg12_efficiency_score,
             monthly_waste: scored.predicted_monthly_waste_savings,
@@ -143,7 +147,7 @@ export default function App() {
         setScoring(false);
       }
     },
-    [loadAssessments, profileLabel]
+    [loadAssessments]
   );
 
   const bootstrapApp = useCallback(async () => {
@@ -206,7 +210,10 @@ export default function App() {
     }
   }, [runScoreAndSim]);
 
+  const didInitRef = useRef(false);
   useEffect(() => {
+    if (didInitRef.current) return;
+    didInitRef.current = true;
     bootstrapApp();
   }, [bootstrapApp]);
 
